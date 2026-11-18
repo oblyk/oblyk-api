@@ -1,0 +1,109 @@
+# frozen_string_literal: true
+
+module CragWeather
+  # Best score and first good window of one face over the next daylight hours.
+  #
+  # Dates and hours are wall-clock times in the forecast timezone
+  # (Forecast#local_time), never the Open-Meteo labels, which ignore DST.
+  module Summary
+    DAY_FIRST_HOUR = 7
+    DAY_LAST_HOUR = 20
+    HORIZON_HOURS = 72
+
+    module_function
+
+    # @param [CragWeather::Forecast] forecast
+    # @param [Symbol] rock_class
+    # @param [Symbol, nil] orientation nil when the face is unknown
+    # @param [Time] now
+    # @param [Integer] horizon_hours
+    # @return [Hash] { orientation:, score:, level:, next_good_window: };
+    #   score and level are nil when no slot can be scored
+    def for_face(forecast, rock_class:, orientation:, now:, horizon_hours: HORIZON_HOURS)
+      scored = score_slots(forecast, rock_class: rock_class, orientation: orientation, now: now, horizon_hours: horizon_hours)
+      best_score = scored.map { |_slot, score, _local| score }.max
+
+      {
+        orientation: orientation&.to_s,
+        score: best_score,
+        level: best_score && Scoring.level(best_score),
+        next_good_window: first_good_window(scored)
+      }
+    end
+
+    # @return [Array<Array(CragWeather::Slot, Float, ActiveSupport::TimeWithZone)>]
+    #   upcoming daylight slots with their score and local start
+    def score_slots(forecast, rock_class:, orientation:, now:, horizon_hours: HORIZON_HOURS)
+      upcoming_daylight_slots(forecast, now, horizon_hours).map do |slot, local|
+        [ slot, Scoring.score_slot(slot, rock_class: rock_class, orientation: orientation), local ]
+      end
+    end
+
+    # Complete slots strictly after now and before now + horizon_hours,
+    # starting between DAY_FIRST_HOUR and DAY_LAST_HOUR local time.
+    #
+    # @return [Array<Array(CragWeather::Slot, ActiveSupport::TimeWithZone)>]
+    def upcoming_daylight_slots(forecast, now, horizon_hours)
+      cutoff = now + (horizon_hours * 3600)
+      forecast.slots.filter_map do |slot|
+        next unless slot.complete
+
+        starts_at = forecast.starts_at(slot)
+        next unless starts_at > now && starts_at < cutoff
+
+        local = forecast.local_time(slot)
+        [ slot, local ] if local.hour.between?(DAY_FIRST_HOUR, DAY_LAST_HOUR)
+      end
+    end
+
+    # One entry per local date, hourly values as parallel arrays (Open-Meteo
+    # layout) to keep the payload small.
+    #
+    # @param [Array<Array(CragWeather::Slot, Float, ActiveSupport::TimeWithZone)>] scored output of score_slots
+    # @return [Array<Hash>]
+    def days(scored)
+      scored.group_by { |_slot, _score, local| local.to_date.iso8601 }.map do |date, day|
+        slots = day.map(&:first)
+        scores = day.map { |_slot, score, _local| score }
+        best_score = scores.max
+
+        {
+          date: date,
+          score: best_score.round(2),
+          level: Scoring.level(best_score),
+          hours: day.map { |_slot, _score, local| local.hour },
+          scores: scores.map { |score| score.round(2) },
+          levels: scores.map { |score| Scoring.level(score) },
+          temperature: slots.map(&:temperature),
+          precipitation: slots.map(&:precipitation),
+          precipitation_probability: slots.map(&:precipitation_probability),
+          wind_speed: slots.map(&:wind_speed),
+          wind_direction: slots.map(&:wind_direction),
+          weather_code: slots.map(&:weather_code)
+        }
+      end
+    end
+
+    # First run of consecutive good slots. Only daylight slots are scored, so
+    # 20h and 7h the next day are neighbours in the list: a window is only
+    # extended to the next local hour of the same date, never across the night.
+    #
+    # @return [Hash, nil] { date:, start_hour:, end_hour: } (end_hour exclusive)
+    def first_good_window(scored)
+      window = nil
+      scored.each do |_slot, score, local|
+        good = score >= ScoreWeights::THRESHOLD_GOOD
+        if window.nil?
+          window = [ local, local ] if good
+        elsif good && local.to_date == window.last.to_date && local.hour == window.last.hour + 1
+          window[1] = local
+        else
+          break
+        end
+      end
+      return if window.nil?
+
+      { date: window.first.to_date.iso8601, start_hour: window.first.hour, end_hour: window.last.hour + 1 }
+    end
+  end
+end

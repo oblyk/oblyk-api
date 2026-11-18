@@ -495,6 +495,7 @@ Rails.application.routes.draw do
           get :articles, on: :member
           get :versions, on: :member
           get :route_figures, on: :member
+          get :weather, on: :member
           get :guide_books_around, on: :member
           get :areas_around, on: :member
           get :geo_json_around, on: :member
@@ -526,6 +527,7 @@ Rails.application.routes.draw do
           get :photos, on: :member
           get :videos, on: :member
           get :route_figures, on: :member
+          get :weather, on: :member
           resources :crag_routes do
             get :search, on: :collection
             get :search_by_grades, on: :collection
