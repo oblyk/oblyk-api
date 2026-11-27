@@ -17,7 +17,7 @@ module Api
         filters = params.fetch(:filters, [])
         filters = filters.map { |filter| JSON.parse(filter) }
 
-        routes = @spray_wall.spray_wall_routes.includes(:gym, :spray_wall, spray_wall_route_holds: :spray_wall_hold)
+        routes = @spray_wall.spray_wall_routes.includes(:gym, :spray_wall, :my_ascents, spray_wall_route_holds: :spray_wall_hold)
 
         filters.each do |filter|
           if filter["type"] == "style" && ClimbingStyle::STYLE_LIST.include?(filter["value"])
@@ -54,7 +54,7 @@ module Api
           SprayWallRouteSerializer,
           routes,
           {
-            include: %i[spray_wall_route_holds spray_wall_route_holds.spray_wall_hold],
+            include: %i[spray_wall_route_holds spray_wall_route_holds.spray_wall_hold my_ascents],
             params: { current_user: @current_user }
           }
         ), status: :ok
@@ -62,13 +62,13 @@ module Api
 
       def show
         spray_wall_route = @spray_wall.spray_wall_routes
-                                      .includes(:spray_wall_route_holds, spray_wall_route_holds: :spray_wall_hold, spray_wall: :gym)
+                                      .includes(:spray_wall_route_holds, :my_ascents, spray_wall_route_holds: :spray_wall_hold, spray_wall: :gym)
                                       .find(params[:id])
         render json: serializer(
           SprayWallRouteSerializer,
           spray_wall_route,
           {
-            include: %i[spray_wall spray_wall_route_holds spray_wall_route_holds.spray_wall_hold user],
+            include: %i[spray_wall spray_wall_route_holds spray_wall_route_holds.spray_wall_hold user my_ascents],
             params: {
               current_user: @current_user,
               include_attachments: {

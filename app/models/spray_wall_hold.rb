@@ -34,7 +34,7 @@ class SprayWallHold < ApplicationRecord
   def normalize_points
     return unless points.is_a?(Array)
 
-    self.points = points.map { |x, y| [x.to_f.clamp(0, 1).round(4), y.to_f.clamp(0, 1).round(4)] }
+    self.points = points.map { |x, y| [ x.to_f.clamp(0, 1).round(4), y.to_f.clamp(0, 1).round(4) ] }
     self.points = points.chunk_while { |a, b| a == b }.map(&:first)
     points.pop if points.size > 1 && points.first == points.last
     points.reverse! if signed_area.positive?
@@ -69,16 +69,15 @@ class SprayWallHold < ApplicationRecord
   end
 
   def valid_polygon
-    return errors.add(:points, "entre 3 et 200 points") unless points.is_a?(Array) && points.size.between?(3, 200)
+    return errors.add(:points, "must_be_between_3_and_100_points") unless points.is_a?(Array) && points.size.between?(3, 100)
 
-    errors.add(:points, "aire trop faible") if area.to_f < 1e-6
-    errors.add(:points, "contour auto-intersecté") if self_intersecting?
+    errors.add(:points, "must_be_larger") if area.to_f < 1e-6
+    errors.add(:points, "must_not_have_self_intersecting_contour") if self_intersecting?
   end
 
   def self_intersecting?
-    # test de croisement des arêtes non adjacentes (O(n²), n ≤ 200 : négligeable)
     n = points.size
-    edges = points.each_with_index.map { |p, i| [p, points[(i + 1) % n]] }
+    edges = points.each_with_index.map { |p, i| [ p, points[(i + 1) % n] ] }
     edges.each_with_index.any? do |(a, b), i|
       edges.each_with_index.any? do |(c, d), j|
         next false if (i - j).abs <= 1 || (i.zero? && j == n - 1) || (j.zero? && i == n - 1)

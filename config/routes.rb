@@ -194,6 +194,10 @@ Rails.application.routes.draw do
         post :add_bulk, on: :collection
       end
 
+      resources :ascent_spray_wall_routes do
+        get :gym_routes_infos_in_logbook, on: :collection
+      end
+
       resources :comments do
         get :comments, on: :member
         delete :moderate_by_gym_administrator, on: :member

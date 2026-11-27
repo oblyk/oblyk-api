@@ -147,26 +147,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.bigint "user_id"
     t.bigint "crag_route_id"
     t.bigint "gym_route_id"
+    t.bigint "spray_wall_route_id"
     t.json "sections"
     t.integer "height"
     t.string "climbing_type"
     t.integer "note"
     t.text "comment"
     t.integer "comments_count"
-<<<<<<< HEAD
     t.integer "sections_count"
-=======
-    t.bigint "crag_route_id"
-    t.datetime "created_at", null: false
-    t.integer "gym_grade_level"
-    t.bigint "gym_id"
-    t.bigint "gym_route_id"
-    t.bigint "spray_wall_route_id"
-    t.string "hardness_status"
-    t.integer "height"
-    t.bigint "legacy_id"
-    t.text "max_grade_text"
->>>>>>> ea99e2a (Avancement sur l'affichage des spray wall, filter des blocs, etc.)
     t.integer "max_grade_value"
     t.integer "min_grade_value"
     t.text "max_grade_text"
@@ -179,6 +167,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.boolean "private_comment"
     t.string "hardness_status"
     t.integer "gym_grade_level"
+    t.integer "gym_grade_level_length"
+    t.string "gym_grade_level_color"
+    t.integer "gym_grade_sub_level"
+    t.integer "gym_grade_sub_level_max"
     t.bigint "gym_id"
     t.integer "quantity", default: 1
     t.bigint "climbing_session_id"
@@ -189,8 +181,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.index ["created_at"], name: "index_ascents_on_created_at"
     t.index ["gym_id"], name: "index_ascents_on_gym_id"
     t.index ["gym_route_id"], name: "index_ascents_on_gym_route_id"
-    t.index ["spray_wall_route_id"], name: "index_ascents_on_spray_wall_route_id"
     t.index ["released_at"], name: "index_ascents_on_released_at"
+    t.index ["spray_wall_route_id"], name: "index_ascents_on_spray_wall_route_id"
     t.index ["user_id"], name: "index_ascents_on_user_id"
   end
 
@@ -1522,8 +1514,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.integer "spray_wall_holds_count", default: 0
     t.integer "ascents_count", default: 0
     t.integer "comments_count", default: 0
+    t.integer "all_comments_count", default: 0
     t.integer "likes_count", default: 0
     t.integer "videos_count", default: 0
+    t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["spray_wall_id"], name: "index_spray_wall_routes_on_spray_wall_id"

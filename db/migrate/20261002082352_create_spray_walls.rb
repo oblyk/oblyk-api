@@ -63,8 +63,10 @@ class CreateSprayWalls < ActiveRecord::Migration[8.1]
       t.integer :spray_wall_holds_count, default: 0
       t.integer :ascents_count, default: 0
       t.integer :comments_count, default: 0
+      t.integer :all_comments_count, default: 0
       t.integer :likes_count, default: 0
       t.integer :videos_count, default: 0
+      t.datetime :archived_at
       t.timestamps
     end
 
@@ -78,5 +80,9 @@ class CreateSprayWalls < ActiveRecord::Migration[8.1]
     add_index :spray_wall_route_holds, %i[spray_wall_route_id spray_wall_hold_id], unique: true
 
     add_reference :ascents, :spray_wall_route, after: :gym_route_id
+    add_column :ascents, :gym_grade_level_length, :integer, after: :gym_grade_level
+    add_column :ascents, :gym_grade_level_color, :string, after: :gym_grade_level_length
+    add_column :ascents, :gym_grade_sub_level, :integer, after: :gym_grade_level_color
+    add_column :ascents, :gym_grade_sub_level_max, :integer, after: :gym_grade_sub_level
   end
 end

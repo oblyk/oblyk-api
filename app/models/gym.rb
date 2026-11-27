@@ -136,6 +136,12 @@ class Gym < ApplicationRecord
     assigned_at.present?
   end
 
+  def administered_by?(user)
+    return false unless user
+
+    gym_administrators.exists?(user_id: user.id)
+  end
+
   def administered!
     self.boulder_ranking ||= "division"
     self.sport_climbing_ranking ||= "point_by_grade"

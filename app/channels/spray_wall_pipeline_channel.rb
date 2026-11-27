@@ -3,8 +3,10 @@
 class SprayWallPipelineChannel < ApplicationCable::Channel
   def subscribed
     stop_all_streams
-    spray_wall = SprayWall.find params[:spray_wall_id]
-    stream_from "spray_wall_#{spray_wall.id}.spray_wall_pipline"
+    spray_wall = SprayWall.find_by id: params[:spray_wall_id]
+    return reject unless spray_wall&.gym&.administered_by?(current_user)
+
+    stream_from "spray_wall_#{spray_wall.id}.spray_wall_pipeline"
   end
 
   def unsubscribed

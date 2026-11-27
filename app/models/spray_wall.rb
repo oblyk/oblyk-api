@@ -59,7 +59,7 @@ class SprayWall < ApplicationRecord
       spray_wall: SprayWallSerializer.new(self).serializable_hash,
       spray_wall_pipelines: SprayWallPipelineSerializer.new(spray_wall_pipelines).serializable_hash
     }
-    SprayWallEditorChannel.broadcast self, data
+    SprayWallEditorChannel.broadcast_to self, data
   end
 
   def publish!

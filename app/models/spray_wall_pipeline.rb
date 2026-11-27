@@ -41,7 +41,7 @@ class SprayWallPipeline < ApplicationRecord
 
   def broadcast
     data = SprayWallPipelineSerializer.new(self).serializable_hash
-    ActionCable.server.broadcast "spray_wall_#{spray_wall_id}.spray_wall_pipline", data
+    ActionCable.server.broadcast "spray_wall_#{spray_wall_id}.spray_wall_pipeline", data
   end
 
   private

@@ -7,10 +7,9 @@ module GymRolesVerification
 
   def gym_team_user?
     login? unless @current_user
-    return false unless @current_user
     return false unless @gym
 
-    @gym.gym_administrators.exists?(user_id: @current_user.id)
+    @gym.administered_by?(@current_user)
   end
 
   def can?(role)

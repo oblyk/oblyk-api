@@ -7,7 +7,7 @@ class Like < ApplicationRecord
   after_create :create_notification!
   after_destroy :destroy_notification!
 
-  LIKEABLE_TYPES = %w[GymRoute Comment Photo Video Article].freeze
+  LIKEABLE_TYPES = %w[GymRoute SprayWallRoute Comment Photo Video Article].freeze
   USER_NOTIFIABLE_TYPES = %w[Comment Photo Video].freeze
 
   def summary_to_json

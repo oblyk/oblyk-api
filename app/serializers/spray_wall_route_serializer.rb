@@ -4,6 +4,10 @@ class SprayWallRouteSerializer < BaseSerializer
   belongs_to :spray_wall
   belongs_to :user
   has_many :spray_wall_route_holds, lazy_load_data: true
+  has_many :my_ascents,
+           serializer: AscentSprayWallRouteSerializer,
+           record_type: :ascent_spray_wall_route,
+           lazy_load_data: true
 
   attributes :id,
              :name,

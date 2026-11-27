@@ -6,6 +6,15 @@ class SprayWallRoute < ApplicationRecord
   has_one :gym, through: :spray_wall
   has_many :spray_wall_route_holds, dependent: :destroy
   has_many :spray_wall_holds, through: :spray_wall_route_holds
+  has_many :ascent_spray_wall_routes
+  has_many :likes, as: :likeable
+  has_many :my_ascents,
+           lambda {
+             where(user_id: Current.user_id)
+               .order(Arel.sql("FIELD(ascent_status, 'onsight', 'flash', 'red_point', 'sent', 'repetition', 'project')"))
+           },
+           class_name: "AscentSprayWallRoute",
+           inverse_of: :spray_wall_route
 
   validate :grade_validation
 
@@ -49,6 +58,12 @@ class SprayWallRoute < ApplicationRecord
 
     gym_level = gym.gym_levels.find_by(climbing_type: :spray_wall)
     self.sub_level_max = gym_level.sub_level_max if gym_level.sub_level_enabled
+  end
+
+  def refresh_count!
+    self.ascents_count = ascent_spray_wall_routes.where.not(ascent_status: %w[project repetition]).distinct.count(:user_id)
+    self.all_comments_count = (comments_count || 0) + AscentSprayWallRoute.where(spray_wall_route_id: id).sum(:comments_count)
+    save
   end
 
   private

@@ -157,6 +157,7 @@ module Api
         chart_templates = {}
         @gym.gym_levels
             .where(enabled: true)
+            .where.not(climbing_type: "spray_wall")
             .order(Arel.sql("FIELD(climbing_type, 'sport_climbing', 'bouldering', 'pan')"))
             .each do |gym_level|
           climbing_type = gym_level.climbing_type
