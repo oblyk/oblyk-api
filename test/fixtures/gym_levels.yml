@@ -31,3 +31,14 @@ three:
       color: "#0000ff"
       default_grade: 6a
       default_point: 300
+
+four:
+  gym: my_gym
+  climbing_type: spray_wall
+  level_representation: tag
+  enabled: true
+  levels:
+    - order: 1
+      color: "#ffff00"
+      default_grade: 6b
+      default_point: 400

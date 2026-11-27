@@ -37,8 +37,13 @@ module Api
 
       def update_all
         %i[sport_climbing bouldering pan spray_wall].each do |climbing_type|
+          level_params = gym_levels_params[climbing_type]
+          next if level_params.blank?
+
           level = GymLevel.find_by(gym_id: @gym.id, climbing_type: climbing_type)
-          level.update gym_levels_params[climbing_type]
+          next if level.nil?
+
+          level.update level_params
         end
       end
 
