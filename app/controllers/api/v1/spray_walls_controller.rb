@@ -14,7 +14,7 @@ module Api
 
       def index
         spray_wall = @gym.spray_walls.includes(picture_attachment: :blob)
-        spray_wall = spray_wall.where(draft: true, archived_at: nil) if params.fetch(:active, "false") == "true"
+        spray_wall = spray_wall.where(draft: false, archived_at: nil) if params.fetch(:active, "false") == "true"
         if params.fetch(:archived, nil)
           spray_wall = spray_wall.where.not(archived_at: nil) if params[:archived] == "true"
           spray_wall = spray_wall.where(archived_at: nil) if params[:archived] == "false"

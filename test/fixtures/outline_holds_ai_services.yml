@@ -1,0 +1,19 @@
+roboflow_service:
+  name: Roboflow
+  description: Détourage des prises par Roboflow
+  order: 1
+  version: 1.0
+  service_class: RoboflowApi
+  end_point: https://serverless.roboflow.com/test-workflow
+  api_key: <%= OutlineHoldsAiService.type_for_attribute(:api_key).serialize("test-roboflow-api-key").to_json %>
+  experimental: false
+
+archived_service:
+  name: Ancien service
+  description: Service archivé
+  order: 2
+  version: 0.9
+  service_class: RoboflowApi
+  end_point: https://serverless.roboflow.com/old-workflow
+  api_key: <%= OutlineHoldsAiService.type_for_attribute(:api_key).serialize("old-roboflow-api-key").to_json %>
+  archived_at: <%= 1.month.ago.to_fs(:db) %>

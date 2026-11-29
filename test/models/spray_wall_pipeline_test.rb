@@ -27,8 +27,14 @@ class SprayWallPipelineTest < ActiveSupport::TestCase
     assert_predicate @pipeline, :valid?
   end
 
+  test "invalid without outline holds ai service" do
+    @pipeline.outline_holds_ai_service = nil
+
+    assert_not @pipeline.valid?
+  end
+
   test "status defaults to initialised" do
-    pipeline = SprayWallPipeline.create!(spray_wall: @spray_wall)
+    pipeline = SprayWallPipeline.create!(spray_wall: @spray_wall, outline_holds_ai_service: outline_holds_ai_services(:roboflow_service))
 
     assert_equal "initialised", pipeline.status
   end
@@ -40,7 +46,7 @@ class SprayWallPipelineTest < ActiveSupport::TestCase
   end
 
   test "run! sets queuing status, start_at and enqueues job" do
-    pipeline = SprayWallPipeline.create!(spray_wall: @spray_wall)
+    pipeline = SprayWallPipeline.create!(spray_wall: @spray_wall, outline_holds_ai_service: outline_holds_ai_services(:roboflow_service))
 
     freeze_time do
       assert_enqueued_with(job: SprayWallPipelineJob, args: [ pipeline.id ]) do
@@ -97,6 +103,7 @@ class SprayWallPipelineTest < ActiveSupport::TestCase
     assert_in_delta 0.01, hold.area
     assert_equal "completed", @pipeline.reload.status
     assert_not_nil @pipeline.end_at
+    assert_equal 2, @pipeline.detected_holds_count
   end
 
   test "create_holds_from_contours_json! skips invalid contours" do
@@ -107,6 +114,7 @@ class SprayWallPipelineTest < ActiveSupport::TestCase
       @pipeline.create_holds_from_contours_json!
     end
     assert_equal "completed", @pipeline.reload.status
+    assert_equal 2, @pipeline.detected_holds_count
   end
 
   test "create_holds_from_contours_json! rolls back everything on error" do

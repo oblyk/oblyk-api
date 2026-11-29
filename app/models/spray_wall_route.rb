@@ -7,8 +7,9 @@ class SprayWallRoute < ApplicationRecord
   has_many :spray_wall_route_holds, dependent: :destroy
   has_many :spray_wall_holds, through: :spray_wall_route_holds
   has_many :ascent_spray_wall_routes, dependent: :destroy
-  has_many :likes, as: :likeable
-  has_many :comments, as: :commentable
+  has_many :likes, as: :likeable, dependent: :destroy
+  has_many :comments, as: :commentable, dependent: :destroy
+  has_many :videos, as: :viewable, dependent: :destroy
   has_many :my_ascents,
            lambda {
              where(user_id: Current.user_id)
@@ -24,6 +25,7 @@ class SprayWallRoute < ApplicationRecord
   before_validation :historize_level_information
   before_save :historize_sub_level_max
   before_destroy :check_no_other_users_ascents, prepend: true
+  after_save :refresh_spray_wall_route_users_count!
 
   accepts_nested_attributes_for :spray_wall_route_holds, allow_destroy: true
 
@@ -87,6 +89,10 @@ class SprayWallRoute < ApplicationRecord
   end
 
   private
+
+  def refresh_spray_wall_route_users_count!
+    spray_wall.refresh_spray_wall_users_count!
+  end
 
   def check_no_other_users_ascents
     return unless other_users_ascents?

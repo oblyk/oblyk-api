@@ -22,6 +22,7 @@ class PublicationAttachment < ApplicationRecord
     GymSector
     GymSpace
     Contest
+    SprayWall
   ].freeze
 
   validates :attachable_type, inclusion: { in: ATTACHABLE_TYPES }

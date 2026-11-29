@@ -7,6 +7,7 @@ class RoboflowApiTest < ActiveSupport::TestCase
 
   setup do
     @image = File.binread(file_fixture("image.jpg"))
+    @roboflow = RoboflowApi.new("my-api-key", "https://serverless.roboflow.com/my-workflow")
   end
 
   test "outline_holds sends base64 image and returns first output" do
@@ -18,12 +19,12 @@ class RoboflowApiTest < ActiveSupport::TestCase
       response
     end
 
-    result = RestClient::Request.stub(:execute, execute) { RoboflowApi.outline_holds(@image) }
+    result = RestClient::Request.stub(:execute, execute) { @roboflow.outline_holds(@image) }
 
     assert_equal output, result
     assert_equal :post, request_args[:method]
-    assert_equal RoboflowApi::ROBOFLOW_OUTLINE_END_POINT, request_args[:url]
-    assert_equal "Bearer #{RoboflowApi::ROBOFLOW_API_KEY}", request_args[:headers][:authorization]
+    assert_equal "https://serverless.roboflow.com/my-workflow", request_args[:url]
+    assert_equal "Bearer my-api-key", request_args[:headers][:authorization]
     assert_equal :json, request_args[:headers][:content_type]
     assert_equal 300, request_args[:timeout]
 
@@ -36,7 +37,7 @@ class RoboflowApiTest < ActiveSupport::TestCase
   test "outline_holds returns false when response code is not 200" do
     response = FakeResponse.new(202, { outputs: [ {} ] }.to_json)
 
-    result = RestClient::Request.stub(:execute, response) { RoboflowApi.outline_holds(@image) }
+    result = RestClient::Request.stub(:execute, response) { @roboflow.outline_holds(@image) }
 
     assert_not result
   end
@@ -44,7 +45,7 @@ class RoboflowApiTest < ActiveSupport::TestCase
   test "outline_holds returns false on http error" do
     raise_error = ->(_args) { raise RestClient::InternalServerError }
 
-    result = RestClient::Request.stub(:execute, raise_error) { RoboflowApi.outline_holds(@image) }
+    result = RestClient::Request.stub(:execute, raise_error) { @roboflow.outline_holds(@image) }
 
     assert_not result
   end
@@ -52,7 +53,7 @@ class RoboflowApiTest < ActiveSupport::TestCase
   test "outline_holds returns false on timeout" do
     raise_timeout = ->(_args) { raise RestClient::Exceptions::ReadTimeout }
 
-    result = RestClient::Request.stub(:execute, raise_timeout) { RoboflowApi.outline_holds(@image) }
+    result = RestClient::Request.stub(:execute, raise_timeout) { @roboflow.outline_holds(@image) }
 
     assert_not result
   end
@@ -60,7 +61,7 @@ class RoboflowApiTest < ActiveSupport::TestCase
   test "outline_holds returns false on invalid json" do
     response = FakeResponse.new(200, "not json")
 
-    result = RestClient::Request.stub(:execute, response) { RoboflowApi.outline_holds(@image) }
+    result = RestClient::Request.stub(:execute, response) { @roboflow.outline_holds(@image) }
 
     assert_not result
   end

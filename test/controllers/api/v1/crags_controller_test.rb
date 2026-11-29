@@ -500,10 +500,10 @@ module Api
         get videos_api_v1_crag_url(@crag), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        data = response.parsed_body["data"]
 
-        assert_kind_of Array, json_response
-        assert_equal 2, json_response.size
+        assert_equal 2, data.size
+        assert_equal [ "user" ], response.parsed_body["included"].pluck("type").uniq
       end
 
       test "should get crag articles" do

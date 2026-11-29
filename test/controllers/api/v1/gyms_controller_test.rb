@@ -338,9 +338,10 @@ module Api
         get videos_api_v1_gym_url(@gym.id), headers: @super_admin_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        data = response.parsed_body["data"]
 
-        assert_instance_of Array, json_response
+        assert_equal [ videos(:video_gym_route).id, videos(:video_spray_wall_route).id ].sort, data.pluck("id").map(&:to_i).sort
+        assert_equal %w[GymRoute SprayWallRoute], data.map { |video| video["attributes"]["viewable_type"] }.sort
       end
 
       test "should get three_d" do

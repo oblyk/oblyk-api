@@ -195,6 +195,7 @@ module Api
               GuideBookPaper: %i[avatar],
               Article: %i[avatar],
               Contest: %i[banner],
+              SprayWall: %i[picture],
               Photo: %i[picture]
             },
             current_user: @current_user
@@ -213,7 +214,8 @@ module Api
             { gym: [ :gym_spaces, { logo_attachment: :blob } ] },
             { gym_sector: :gym_space },
             { video: { video_file_attachment: :blob } },
-            { photo: { picture_attachment: :blob } }
+            { photo: { picture_attachment: :blob } },
+            { spray_wall: { picture_attachment: :blob } }
           ]
         }
       end

@@ -79,7 +79,7 @@ class VideoTest < ActiveSupport::TestCase
   end
 
   test "app_path returns correct path" do
-    assert_equal "/videos/#{@video_youtube.id}", @video_youtube.app_path
+    assert_equal "/videos/Crag/#{@video_youtube.viewable_id}/#{@video_youtube.id}", @video_youtube.app_path
   end
 
   test "valid_url? checks URL regexp" do

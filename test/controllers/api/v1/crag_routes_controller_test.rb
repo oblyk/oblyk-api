@@ -117,9 +117,9 @@ module Api
         get videos_api_v1_crag_route_url(@crag_route), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        data = response.parsed_body["data"]
 
-        assert_equal 1, json_response.size
+        assert_equal [ videos(:video_route).id ], data.pluck("id").map(&:to_i)
       end
 
       test "should get random crag_route" do

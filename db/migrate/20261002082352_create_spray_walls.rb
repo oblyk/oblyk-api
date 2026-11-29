@@ -39,8 +39,8 @@ class CreateSprayWalls < ActiveRecord::Migration[8.1]
       t.integer :order
       t.decimal :version, precision: 6, scale: 1
       t.string :service_class
-      t.string :end_point
-      t.string :api_key
+      t.text :end_point
+      t.text :api_key
       t.datetime :archived_at
       t.boolean :experimental, default: false
       t.timestamps

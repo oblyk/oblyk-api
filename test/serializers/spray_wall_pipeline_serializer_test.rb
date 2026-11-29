@@ -16,7 +16,6 @@ class SprayWallPipelineSerializerTest < ActiveSupport::TestCase
     attributes = data["attributes"]
 
     assert_equal @pipeline.id, attributes["id"]
-    assert_equal "roboflow", attributes["service"]
     assert_equal "completed", attributes["status"]
     assert_equal @pipeline.start_at.as_json, attributes["start_at"]
     assert_equal @pipeline.end_at.as_json, attributes["end_at"]

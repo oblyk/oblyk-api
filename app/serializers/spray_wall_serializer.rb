@@ -20,7 +20,8 @@ class SprayWallSerializer < BaseSerializer
              :app_path,
              :admin_app_path,
              :spray_wall_holds_count,
-             :spray_wall_routes_count
+             :spray_wall_routes_count,
+             :spray_wall_users_count
 
   def self.picture_attachment(object)
     object.attachment_object(object.picture)

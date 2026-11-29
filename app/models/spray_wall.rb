@@ -74,6 +74,11 @@ class SprayWall < ApplicationRecord
     update_attribute :draft, true
   end
 
+  def refresh_spray_wall_users_count!
+    self.spray_wall_users_count = spray_wall_routes.distinct.count(:user_id)
+    save
+  end
+
   private
 
   def check_no_other_users_ascents

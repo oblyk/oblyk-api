@@ -18,3 +18,17 @@ video_route:
   video_service: youtube
   url: https://www.youtube.com/watch?v=route1
   description: Vidéo de la voie 1
+
+video_gym_route:
+  user: normal_user
+  viewable: gym_route_one (GymRoute)
+  video_service: youtube
+  url: https://www.youtube.com/watch?v=gymroute1
+  description: Vidéo d'un bloc de la salle
+
+video_spray_wall_route:
+  user: normal_user
+  viewable: route_one (SprayWallRoute)
+  video_service: youtube
+  url: https://www.youtube.com/watch?v=spraywall1
+  description: Vidéo d'un bloc du spray wall

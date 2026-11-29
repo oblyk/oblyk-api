@@ -12,7 +12,18 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
       picture_height: 800,
       picture: { io: File.open(file_fixture("image.jpg")), filename: "image.jpg", content_type: "image/jpeg" }
     )
-    @pipeline = SprayWallPipeline.create!(spray_wall: @spray_wall, service: "roboflow", status: "queuing")
+    @ai_service = outline_holds_ai_services(:roboflow_service)
+    @pipeline = SprayWallPipeline.create!(spray_wall: @spray_wall, outline_holds_ai_service: @ai_service, status: "queuing")
+  end
+
+  # Replaces the AI service client (RoboflowApi instance) by a fake one
+  # result: value returned by outline_holds, or lambda called with the image
+  def stub_outline_holds(result, &)
+    fake_client = Object.new
+    fake_client.define_singleton_method(:outline_holds) do |image|
+      result.respond_to?(:call) ? result.call(image) : result
+    end
+    RoboflowApi.stub(:new, fake_client, &)
   end
 
   def roboflow_response
@@ -31,7 +42,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
       roboflow_response
     end
 
-    RoboflowApi.stub :outline_holds, outline_holds do
+    stub_outline_holds(outline_holds) do
       assert_difference -> { @spray_wall.spray_wall_holds.where(source: "ai_segmentation").count }, 2 do
         SprayWallPipelineJob.perform_now(@pipeline.id)
       end
@@ -42,7 +53,24 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
 
     assert_equal "completed", @pipeline.status
     assert_equal roboflow_response, @pipeline.body
+    assert_equal 2, @pipeline.detected_holds_count
     assert_not_nil @pipeline.end_at
+  end
+
+  test "uses the api key and end point of the pipeline ai service" do
+    client_args = nil
+    fake_client = Object.new
+    fake_client.define_singleton_method(:outline_holds) { |_image| false }
+    new_client = lambda do |*args|
+      client_args = args
+      fake_client
+    end
+
+    RoboflowApi.stub :new, new_client do
+      SprayWallPipelineJob.perform_now(@pipeline.id)
+    end
+
+    assert_equal [ "test-roboflow-api-key", "https://serverless.roboflow.com/test-workflow" ], client_args
   end
 
   test "goes through ai_running and holds_creating statuses" do
@@ -50,7 +78,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
     callback = ->(pipeline) { statuses << pipeline.status }
     SprayWallPipeline.set_callback(:save, :after, callback)
 
-    RoboflowApi.stub :outline_holds, roboflow_response do
+    stub_outline_holds(roboflow_response) do
       SprayWallPipelineJob.perform_now(@pipeline.id)
     end
 
@@ -60,7 +88,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
   end
 
   test "marks pipeline as failed when roboflow fails" do
-    RoboflowApi.stub :outline_holds, false do
+    stub_outline_holds(false) do
       assert_no_difference "SprayWallHold.count" do
         SprayWallPipelineJob.perform_now(@pipeline.id)
       end
@@ -75,7 +103,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
     @pipeline.update!(status: "cancelled")
     roboflow_called = false
 
-    RoboflowApi.stub :outline_holds, ->(_image) { roboflow_called = true } do
+    stub_outline_holds(->(_image) { roboflow_called = true }) do
       SprayWallPipelineJob.perform_now(@pipeline.id)
     end
 
@@ -87,7 +115,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
     @spray_wall.picture.purge
     roboflow_called = false
 
-    RoboflowApi.stub :outline_holds, ->(_image) { roboflow_called = true } do
+    stub_outline_holds(->(_image) { roboflow_called = true }) do
       SprayWallPipelineJob.perform_now(@pipeline.id)
     end
 
@@ -99,7 +127,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
   test "marks pipeline as failed and re-raises on unexpected error" do
     raise_error = ->(_image) { raise ActiveStorage::FileNotFoundError }
 
-    RoboflowApi.stub :outline_holds, raise_error do
+    stub_outline_holds(raise_error) do
       assert_raises(ActiveStorage::FileNotFoundError) do
         SprayWallPipelineJob.perform_now(@pipeline.id)
       end
@@ -112,7 +140,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
   test "creates no hold when holds creation fails" do
     broken_response = { "contours_json" => [ roboflow_response["contours_json"].first, { "vertices" => nil } ] }
 
-    RoboflowApi.stub :outline_holds, broken_response do
+    stub_outline_holds(broken_response) do
       assert_no_difference "SprayWallHold.count" do
         assert_raises(NoMethodError) { SprayWallPipelineJob.perform_now(@pipeline.id) }
       end

@@ -5,7 +5,7 @@ module Api
     class AscentSprayWallRoutesController < ApiController
       before_action :protected_by_session
       before_action :set_ascent_spray_wall_route, only: %i[show update destroy]
-      before_action :protected_by_owner, only: %i[update destroy]
+      before_action :protected_by_owner, only: %i[show update destroy]
 
       def index
         # Fetch filters
@@ -29,7 +29,7 @@ module Api
       end
 
       def show
-        render json: @ascent_spray_wall_route.detail_to_json, status: :ok
+        render json: serializer(@ascent_spray_wall_route, ascent_spray_wall_routes), status: :ok
       end
 
       def create

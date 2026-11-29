@@ -113,12 +113,12 @@ module Api
         assert_response :no_content
       end
 
-      test "should not destroy hold used by a route" do
+      test "should deactivate instead of destroy hold used by a route" do
         assert_no_difference("SprayWallHold.count") do
           delete hold_url(@hold), headers: @admin_headers
         end
-        assert_response :unprocessable_content
-        assert_includes response.parsed_body["error"]["base"], "used_in_routes"
+        assert_response :no_content
+        assert_not @hold.reload.active
       end
 
       test "should deactivate hold without changing its points" do

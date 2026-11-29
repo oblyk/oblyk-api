@@ -258,6 +258,8 @@ class Gym < ApplicationRecord
         opened_at: spray_wall.opened_at,
         spray_wall_routes_count: spray_wall.spray_wall_routes_count,
         spray_wall_holds_count: spray_wall.spray_wall_holds_count,
+        spray_wall_users_count: spray_wall.spray_wall_users_count,
+        archived_at: spray_wall.archived_at,
         app_path: spray_wall.app_path,
         attachments: {
           picture: spray_wall.attachment_object(spray_wall.picture)

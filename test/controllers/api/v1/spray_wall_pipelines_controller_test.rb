@@ -62,15 +62,30 @@ module Api
 
         assert_difference("SprayWallPipeline.count", 1) do
           assert_enqueued_jobs 1, only: SprayWallPipelineJob do
-            post api_v1_gym_spray_wall_spray_wall_pipelines_url(gym_id: @gym.id, spray_wall_id: spray_wall.id), headers: @admin_headers, as: :json
+            post api_v1_gym_spray_wall_spray_wall_pipelines_url(gym_id: @gym.id, spray_wall_id: spray_wall.id),
+                 params: { spray_wall_pipeline: { outline_holds_ai_service_id: outline_holds_ai_services(:roboflow_service).id } },
+                 headers: @admin_headers,
+                 as: :json
           end
         end
         assert_response :success
         attributes = response.parsed_body["data"]["attributes"]
 
         assert_equal "queuing", attributes["status"]
-        assert_equal "roboflow", attributes["service"]
         assert attributes["running"]
+        assert_equal outline_holds_ai_services(:roboflow_service), SprayWallPipeline.last.outline_holds_ai_service
+      end
+
+      test "should not create pipeline without outline holds ai service" do
+        spray_wall = SprayWall.create!(gym: @gym, picture: { io: File.open(file_fixture("image.jpg")), filename: "image.jpg", content_type: "image/jpeg" })
+
+        assert_no_difference("SprayWallPipeline.count") do
+          post api_v1_gym_spray_wall_spray_wall_pipelines_url(gym_id: @gym.id, spray_wall_id: spray_wall.id),
+               params: { spray_wall_pipeline: { outline_holds_ai_service_id: nil } },
+               headers: @admin_headers,
+               as: :json
+        end
+        assert_response :unprocessable_content
       end
 
       test "should not create pipeline when spray wall has no picture" do
