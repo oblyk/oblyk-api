@@ -8,10 +8,12 @@ class ClimbingSession < ApplicationRecord
   has_many :ascents
   has_many :ascent_gym_routes
   has_many :ascent_crag_routes
+  has_many :ascent_spray_wall_routes
 
   def summary_to_json(for_current_user: true)
     crag_ascents = ascents.joins(crag_route: :crag).select { |ascent| ascent.type == "AscentCragRoute" }.sort_by { |ascent| -(ascent.max_grade_value || 0) }
     gym_ascents = ascents.made.select { |ascent| ascent.type == "AscentGymRoute" }.sort_by { |ascent| -(ascent.max_grade_value || 0) }
+    spray_wall_route_ascents = ascents.made.select { |ascent| ascent.type == "AscentSprayWallRoute" }.sort_by { |ascent| -(ascent.max_grade_value || 0) }
 
     crag_ids = []
     gym_ids = []
@@ -20,6 +22,7 @@ class ClimbingSession < ApplicationRecord
     by_grade = {}
     project_by_grade = {}
 
+    # Gym Route Ascents
     gym_ascents.each do |gym_ascent|
       gym_ids << gym_ascent.gym_id unless gym_ids.include? gym_ascent.gym_id
 
@@ -41,6 +44,29 @@ class ClimbingSession < ApplicationRecord
       by_grade[gym_ascent.max_grade_text][:count] += gym_ascent.quantity
     end
 
+    # Spray Wall Ascents
+    spray_wall_route_ascents.each do |spray_wall_route_ascent|
+      gym_ids << spray_wall_route_ascent.gym_id unless gym_ids.include? spray_wall_route_ascent.gym_id
+
+      if spray_wall_route_ascent.color_system_line
+        by_colors[spray_wall_route_ascent.gym_grade_level_color] ||= {
+          color: spray_wall_route_ascent.gym_grade_level_color,
+          count: 0
+        }
+        by_colors[spray_wall_route_ascent.gym_grade_level_color][:count] += spray_wall_route_ascent.quantity
+      end
+
+      next unless spray_wall_route_ascent.max_grade_value
+
+      by_grade[spray_wall_route_ascent.max_grade_text] ||= {
+        grade_text: spray_wall_route_ascent.max_grade_text,
+        grade_value: spray_wall_route_ascent.max_grade_value,
+        count: 0
+      }
+      by_grade[spray_wall_route_ascent.max_grade_text][:count] += spray_wall_route_ascent.quantity
+    end
+
+    # Crag Route Ascents
     crag_ascents.each do |crag_ascent|
       crag_ids << crag_ascent.crag_route.crag_id unless crag_ids.include? crag_ascent.crag_route.crag_id
 
@@ -101,6 +127,7 @@ class ClimbingSession < ApplicationRecord
     summary[:gyms] = Gym.where(id: summary[:gyms]).map(&:summary_to_json)
     summary[:gym_ascents] = []
     summary[:crag_ascents] = []
+    summary[:spray_wall_route_ascents] = []
     ascent_crag_routes.each do |ascent_crag_route|
       ascent_route = ascent_crag_route.summary_to_json(for_current_user: for_current_user)
       ascent_route[:crag_route][:grade_gap][:max_grade_value] = ascent_crag_route.max_grade_value
@@ -122,6 +149,8 @@ class ClimbingSession < ApplicationRecord
       end
       summary[:gym_ascents] << ascent_route
     end
+
+    summary[:spray_wall_route_ascents] = AscentSprayWallRouteSerializer.new(ascent_spray_wall_routes, include: %i[spray_wall_route spray_wall_route.spray_wall spray_wall_route.my_ascents]).flat_hash
     summary[:previous_climbing_session] = previous_climbing_session
     summary[:next_climbing_session] = next_climbing_session
     summary[:users] = User.where(id: user_ids).map(&:summary_to_json)
