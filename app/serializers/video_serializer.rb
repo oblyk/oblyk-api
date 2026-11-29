@@ -6,6 +6,7 @@ class VideoSerializer < BaseSerializer
 
   attributes :id,
              :url,
+             :app_path,
              :description,
              :likes_count,
              :viewable_type,

@@ -1,0 +1,129 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class SprayWallPipelineJobTest < ActiveJob::TestCase
+  setup do
+    # Spray wall neuf (sans prise) : la photo ne peut plus être changée une fois des prises créées
+    @spray_wall = SprayWall.create!(
+      gym: gyms(:my_gym),
+      name: "Spray wall photo",
+      picture_width: 1000,
+      picture_height: 800,
+      picture: { io: File.open(file_fixture("image.jpg")), filename: "image.jpg", content_type: "image/jpeg" }
+    )
+    @pipeline = SprayWallPipeline.create!(spray_wall: @spray_wall, service: "roboflow", status: "queuing")
+  end
+
+  def roboflow_response
+    {
+      "contours_json" => [
+        { "vertices" => [ { "x" => 0, "y" => 0 }, { "x" => 0, "y" => 80 }, { "x" => 100, "y" => 80 }, { "x" => 100, "y" => 0 } ] },
+        { "vertices" => [ { "x" => 500, "y" => 400 }, { "x" => 500, "y" => 480 }, { "x" => 600, "y" => 480 }, { "x" => 600, "y" => 400 } ] }
+      ]
+    }
+  end
+
+  test "sends picture to roboflow and creates holds" do
+    sent_image = nil
+    outline_holds = lambda do |image|
+      sent_image = image
+      roboflow_response
+    end
+
+    RoboflowApi.stub :outline_holds, outline_holds do
+      assert_difference -> { @spray_wall.spray_wall_holds.where(source: "ai_segmentation").count }, 2 do
+        SprayWallPipelineJob.perform_now(@pipeline.id)
+      end
+    end
+
+    assert_equal File.binread(file_fixture("image.jpg")), sent_image
+    @pipeline.reload
+
+    assert_equal "completed", @pipeline.status
+    assert_equal roboflow_response, @pipeline.body
+    assert_not_nil @pipeline.end_at
+  end
+
+  test "goes through ai_running and holds_creating statuses" do
+    statuses = []
+    callback = ->(pipeline) { statuses << pipeline.status }
+    SprayWallPipeline.set_callback(:save, :after, callback)
+
+    RoboflowApi.stub :outline_holds, roboflow_response do
+      SprayWallPipelineJob.perform_now(@pipeline.id)
+    end
+
+    assert_equal %w[ai_running holds_creating completed], statuses
+  ensure
+    SprayWallPipeline.skip_callback(:save, :after, callback)
+  end
+
+  test "marks pipeline as failed when roboflow fails" do
+    RoboflowApi.stub :outline_holds, false do
+      assert_no_difference "SprayWallHold.count" do
+        SprayWallPipelineJob.perform_now(@pipeline.id)
+      end
+    end
+    @pipeline.reload
+
+    assert_equal "failed", @pipeline.status
+    assert_not_nil @pipeline.end_at
+  end
+
+  test "does nothing when pipeline is cancelled" do
+    @pipeline.update!(status: "cancelled")
+    roboflow_called = false
+
+    RoboflowApi.stub :outline_holds, ->(_image) { roboflow_called = true } do
+      SprayWallPipelineJob.perform_now(@pipeline.id)
+    end
+
+    assert_not roboflow_called
+    assert_equal "cancelled", @pipeline.reload.status
+  end
+
+  test "marks pipeline as failed when spray wall has no picture" do
+    @spray_wall.picture.purge
+    roboflow_called = false
+
+    RoboflowApi.stub :outline_holds, ->(_image) { roboflow_called = true } do
+      SprayWallPipelineJob.perform_now(@pipeline.id)
+    end
+
+    assert_not roboflow_called
+    assert_equal "failed", @pipeline.reload.status
+    assert_not_nil @pipeline.end_at
+  end
+
+  test "marks pipeline as failed and re-raises on unexpected error" do
+    raise_error = ->(_image) { raise ActiveStorage::FileNotFoundError }
+
+    RoboflowApi.stub :outline_holds, raise_error do
+      assert_raises(ActiveStorage::FileNotFoundError) do
+        SprayWallPipelineJob.perform_now(@pipeline.id)
+      end
+    end
+
+    assert_equal "failed", @pipeline.reload.status
+    assert_not_nil @pipeline.end_at
+  end
+
+  test "creates no hold when holds creation fails" do
+    broken_response = { "contours_json" => [ roboflow_response["contours_json"].first, { "vertices" => nil } ] }
+
+    RoboflowApi.stub :outline_holds, broken_response do
+      assert_no_difference "SprayWallHold.count" do
+        assert_raises(NoMethodError) { SprayWallPipelineJob.perform_now(@pipeline.id) }
+      end
+    end
+
+    assert_equal "failed", @pipeline.reload.status
+  end
+
+  test "is enqueued on default queue" do
+    assert_enqueued_with(job: SprayWallPipelineJob, queue: "default") do
+      SprayWallPipelineJob.perform_later(@pipeline.id)
+    end
+  end
+end

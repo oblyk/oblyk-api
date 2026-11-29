@@ -50,3 +50,9 @@ config/gsc.keyfile.json
 
 # Test covarge folder
 /coverage/*
+
+# Ignore key files for decrypting credentials and more.
+/config/credentials/*.key
+
+# Ignore key files for decrypting credentials and more.
+/config/*.key

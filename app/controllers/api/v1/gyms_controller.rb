@@ -406,38 +406,72 @@ module Api
 
       def comments
         page = params.fetch(:page, 1)
-        route_comments_count = Comment.joins("INNER JOIN gym_routes ON commentable_id = gym_routes.id")
-                                      .joins("INNER JOIN gym_sectors ON gym_routes.gym_sector_id = gym_sectors.id")
-                                      .joins("INNER JOIN gym_spaces ON gym_sectors.gym_space_id = gym_spaces.id")
-                                      .where(
-                                        gym_routes: { dismounted_at: nil },
-                                        commentable_type: "GymRoute",
-                                        gym_spaces: { gym_id: @gym.id }
-                                      )
-        ascent_comments_count = Comment.joins("INNER JOIN ascents ON commentable_id = ascents.id")
-                                       .joins("INNER JOIN gym_routes ON gym_route_id = gym_routes.id")
-                                       .where(
-                                         commentable_type: "Ascent",
-                                         gym_routes: { dismounted_at: nil },
-                                         ascents: { gym_id: @gym.id }
-                                       )
-        comments = Comment.from("(#{route_comments_count.to_sql} UNION #{ascent_comments_count.to_sql}) AS comments").order(updated_at: :desc).page(page)
+        gr_comments = Comment.joins("INNER JOIN gym_routes ON commentable_id = gym_routes.id  AND commentable_type = 'GymRoute'")
+                             .joins("INNER JOIN gym_sectors ON gym_routes.gym_sector_id = gym_sectors.id")
+                             .joins("INNER JOIN gym_spaces ON gym_sectors.gym_space_id = gym_spaces.id")
+                             .where(gym_routes: { dismounted_at: nil }, gym_spaces: { gym_id: @gym.id })
+        swr_comments = Comment.joins("INNER JOIN spray_wall_routes ON commentable_id = spray_wall_routes.id AND commentable_type = 'SprayWallRoute'")
+                              .joins("INNER JOIN spray_walls ON spray_wall_routes.spray_wall_id = spray_walls.id")
+                              .where(spray_walls: { archived_at: nil, gym_id: @gym.id })
+        gr_a_comments = Comment.joins("INNER JOIN ascents ON commentable_id = ascents.id AND commentable_type = 'Ascent'")
+                               .joins("INNER JOIN gym_routes ON gym_route_id = gym_routes.id")
+                               .where(gym_routes: { dismounted_at: nil }, ascents: { gym_id: @gym.id })
+        swr_a_comments = Comment.joins("INNER JOIN ascents ON commentable_id = ascents.id AND commentable_type = 'Ascent'")
+                                .joins("INNER JOIN spray_wall_routes ON spray_wall_route_id = spray_wall_routes.id")
+                                .where(ascents: { gym_id: @gym.id })
+        comments = Comment.from("(#{gr_comments.to_sql} UNION #{swr_comments.to_sql} UNION #{gr_a_comments.to_sql} UNION #{swr_a_comments.to_sql}) AS comments")
+                          .order(updated_at: :desc)
+                          .page(page)
         render json: serializer(
           CommentSerializer,
           comments,
           {
-            include: [ :user, :commentable, "commentable.ascent_gym_route", "commentable.ascent_gym_route.gym_route", "commentable.gym_route" ],
-            params: { include_attachments: { User: %i[avatar], GymRoute: %i[thumbnail] } }
+            include: %i[
+              user
+              commentable
+              commentable.ascent_gym_route
+              commentable.ascent_gym_route.gym_route
+              commentable.ascent_spray_wall_route
+              commentable.ascent_spray_wall_route.spray_wall_route
+              commentable.ascent_spray_wall_route.spray_wall_route.spray_wall
+              commentable.gym_route
+              commentable.spray_wall
+            ],
+            params: { include_attachments: { User: %i[avatar], GymRoute: %i[thumbnail], SprayWall: %i[picture] } }
           }
         ), status: :ok
       end
 
       def videos
         page = params.fetch(:page, 1)
-        videos = Video.where(viewable_type: "GymRoute", viewable_id: @gym.gym_routes.pluck(:id))
+        spray_wall_route_ids = SprayWallRoute.joins(:spray_wall).where(spray_walls: { gym_id: @gym.id }).select(:id)
+        gym_route_ids = @gym.gym_routes.pluck(:id)
+
+        videos = Video.includes(:viewable,
+                                viewable: {
+                                  gym_sector: { gym_space: { gym: :gym_levels } },
+                                  spray_wall: { picture_attachment: :blob }
+                                },
+                                user: { avatar_attachment: :blob },
+                                video_file_attachment: :blob)
+                      .where(viewable_type: "GymRoute", viewable_id: gym_route_ids)
+                      .or(Video.where(viewable_type: "SprayWallRoute", viewable_id: spray_wall_route_ids))
                       .order(created_at: :desc)
                       .page(page)
-        render json: videos.map(&:detail_to_json), status: :ok
+        render json: serializer(
+          VideoSerializer,
+          videos,
+          {
+            include: %i[user viewable viewable.spray_wall],
+            params: {
+              include_attachments: {
+                User: %i[avatar],
+                GymRoute: %i[thumbnail],
+                SprayWall: %i[picture]
+              }
+            }
+          }
+        ), status: :ok
       end
 
       def three_d

@@ -54,4 +54,16 @@ class ClimbTest < ActiveSupport::TestCase
   test "should bouldering route be receptionable?" do
     assert Climb.receptionable?("bouldering")
   end
+
+  test "spray_wall is a gym climbing type" do
+    assert_includes Climb::GYM_LIST, Climb::SPRAY_WALL
+  end
+
+  test "spray_wall is single pitch" do
+    assert Climb.single_pitch?(Climb::SPRAY_WALL)
+  end
+
+  test "spray_wall has a color" do
+    assert_not_nil Climb::COLOR[Climb::SPRAY_WALL]
+  end
 end

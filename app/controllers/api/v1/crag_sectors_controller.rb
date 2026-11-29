@@ -79,7 +79,11 @@ module Api
 
       def videos
         videos = @crag_sector.all_videos
-        render json: videos.map(&:summary_to_json), status: :ok
+        render json: serializer(
+          VideoSerializer,
+          videos,
+          { include: %i[user], params: { include_attachments: { User: %i[avatar] } } }
+        ), status: :ok
       end
 
       def route_figures

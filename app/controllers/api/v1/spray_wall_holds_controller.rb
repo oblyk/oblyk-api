@@ -8,7 +8,7 @@ module Api
       skip_before_action :protected_by_session, only: %i[index show]
       skip_before_action :protected_by_gym_administrator, only: %i[show index]
       before_action :set_spray_wall
-      before_action :set_spray_wall_hold, except: %i[index show create]
+      before_action :set_spray_wall_hold, except: %i[index create]
       before_action -> { can? GymRole::MANAGE_OPENING }, except: %i[index show]
 
       def index
@@ -38,7 +38,7 @@ module Api
       end
 
       def destroy
-        if @spray_wall_hold.destroy
+        if @spray_wall_hold.used_in_routes? ? @spray_wall_hold.deactivate! : @spray_wall_hold.destroy
           head :no_content
         else
           render json: { error: @spray_wall_hold.errors }, status: :unprocessable_content
@@ -56,7 +56,10 @@ module Api
       end
 
       def spray_wall_hold_params
-        { points: params.require(:spray_wall_hold).fetch(:points, []) }
+        hold_params = params.require(:spray_wall_hold)
+        permitted = hold_params.permit(:active).to_h
+        permitted[:points] = hold_params[:points] if hold_params.key?(:points)
+        permitted
       end
     end
   end

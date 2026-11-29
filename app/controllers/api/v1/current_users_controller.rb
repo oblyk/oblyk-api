@@ -240,8 +240,12 @@ module Api
 
       def videos
         page = params.fetch(:page, 1)
-        videos = @user.videos.order(created_at: :desc).page(page)
-        render json: videos.map(&:summary_to_json), status: :ok
+        videos = @user.videos.includes(user: { avatar_attachment: :blob }).order(created_at: :desc).page(page)
+        render json: serializer(
+          VideoSerializer,
+          videos,
+          { include: %i[user], params: { include_attachments: { User: %i[avatar] } } }
+        ), status: :ok
       end
 
       def update

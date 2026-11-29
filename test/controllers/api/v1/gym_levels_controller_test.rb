@@ -81,6 +81,53 @@ module Api
 
         assert_response :no_content
       end
+
+      test "should update spray wall gym level" do
+        put update_all_api_v1_gym_gym_levels_url(gym_id: @gym.id),
+            params: {
+              gym_levels: {
+                spray_wall: {
+                  enabled: true,
+                  level_representation: "tag",
+                  sub_level_enabled: true,
+                  sub_level_max: 3,
+                  levels: [
+                    { order: 1, color: "#123456", default_grade: "6c", default_point: 450 },
+                    { order: 2, color: "#654321", default_grade: "7a", default_point: 500 }
+                  ]
+                }
+              }
+            },
+            headers: @user_headers, as: :json
+
+        assert_response :no_content
+        spray_wall_level = gym_levels(:four).reload
+
+        assert_equal 2, spray_wall_level.levels.size
+        assert_equal "#123456", spray_wall_level.levels.first["color"]
+        assert spray_wall_level.sub_level_enabled
+        assert_equal 3, spray_wall_level.sub_level_max
+      end
+
+      test "should ignore climbing types missing from update_all payload" do
+        put update_all_api_v1_gym_gym_levels_url(gym_id: @gym.id),
+            params: { gym_levels: { spray_wall: { enabled: false } } },
+            headers: @user_headers, as: :json
+
+        assert_response :no_content
+        assert_not gym_levels(:four).reload.enabled
+        assert_equal "4a", @gym_level.reload.levels.first["default_grade"]
+      end
+
+      test "should ignore climbing type without gym level on update_all" do
+        gym_levels(:four).destroy
+
+        put update_all_api_v1_gym_gym_levels_url(gym_id: @gym.id),
+            params: { gym_levels: { spray_wall: { enabled: false } } },
+            headers: @user_headers, as: :json
+
+        assert_response :no_content
+      end
     end
   end
 end

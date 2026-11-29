@@ -1,0 +1,11 @@
+completed_pipeline:
+  spray_wall: my_spray_wall
+  service: roboflow
+  status: completed
+  start_at: <%= 1.day.ago %>
+  end_at: <%= 1.day.ago + 1.minute %>
+
+initialised_pipeline:
+  spray_wall: draft_spray_wall
+  service: roboflow
+  status: initialised

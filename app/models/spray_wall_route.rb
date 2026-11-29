@@ -6,8 +6,9 @@ class SprayWallRoute < ApplicationRecord
   has_one :gym, through: :spray_wall
   has_many :spray_wall_route_holds, dependent: :destroy
   has_many :spray_wall_holds, through: :spray_wall_route_holds
-  has_many :ascent_spray_wall_routes
+  has_many :ascent_spray_wall_routes, dependent: :destroy
   has_many :likes, as: :likeable
+  has_many :comments, as: :commentable
   has_many :my_ascents,
            lambda {
              where(user_id: Current.user_id)
@@ -17,10 +18,12 @@ class SprayWallRoute < ApplicationRecord
            inverse_of: :spray_wall_route
 
   validate :grade_validation
+  validates :foot_authorization, inclusion: { in: FootAuthorization::LIST }, allow_blank: true
 
   before_validation :set_grade_value
   before_validation :historize_level_information
   before_save :historize_sub_level_max
+  before_destroy :check_no_other_users_ascents, prepend: true
 
   accepts_nested_attributes_for :spray_wall_route_holds, allow_destroy: true
 
@@ -30,6 +33,14 @@ class SprayWallRoute < ApplicationRecord
 
   def app_path
     "/gyms/#{gym_id}/#{spray_wall.gym.slug_name}/spray-walls/#{spray_wall_id}/spray-wall-routes/#{id}"
+  end
+
+  def inactive_holds_count
+    if spray_wall_route_holds.loaded? && spray_wall_route_holds.all? { |route_hold| route_hold.association(:spray_wall_hold).loaded? }
+      spray_wall_route_holds.count { |route_hold| !route_hold.spray_wall_hold.active }
+    else
+      spray_wall_holds.inactive.count
+    end
   end
 
   def grade_color
@@ -60,13 +71,29 @@ class SprayWallRoute < ApplicationRecord
     self.sub_level_max = gym_level.sub_level_max if gym_level.sub_level_enabled
   end
 
+  def other_users_ascents?
+    ascent_spray_wall_routes.where.not(user_id: user_id).exists?
+  end
+
   def refresh_count!
     self.ascents_count = ascent_spray_wall_routes.where.not(ascent_status: %w[project repetition]).distinct.count(:user_id)
     self.all_comments_count = (comments_count || 0) + AscentSprayWallRoute.where(spray_wall_route_id: id).sum(:comments_count)
     save
   end
 
+  def refresh_all_comments_count!
+    self.all_comments_count = (comments_count || 0) + AscentSprayWallRoute.where(spray_wall_route_id: id).sum(:comments_count)
+    save
+  end
+
   private
+
+  def check_no_other_users_ascents
+    return unless other_users_ascents?
+
+    errors.add(:base, "has_other_users_ascents")
+    throw :abort
+  end
 
   def set_grade_value
     self.grade_value = Grade.to_value(grade_text)

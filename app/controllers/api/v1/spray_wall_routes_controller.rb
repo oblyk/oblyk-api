@@ -3,12 +3,13 @@
 module Api
   module V1
     class SprayWallRoutesController < ApiController
-      before_action :protected_by_session, except: %i[index show available_filters]
+      before_action :protected_by_session, except: %i[index show available_filters comments]
       before_action :set_current_user, only: %i[index show]
       before_action :set_gym
       before_action :set_spray_wall
       before_action :set_spray_wall_route, except: %i[index show create available_filters]
       before_action :protected_by_owner, only: %i[update destroy]
+      before_action :protected_by_spray_wall_state, only: %i[create]
 
       def index
         order_by = params.fetch(:order_by, nil)
@@ -50,12 +51,20 @@ module Api
                  end
 
         routes = routes.page(page)
+        route_ids_with_other_users_ascents = Set.new
+        if @current_user
+          route_ids_with_other_users_ascents = AscentSprayWallRoute.where(spray_wall_route_id: routes.map(&:id))
+                                                                   .where.not(user_id: @current_user.id)
+                                                                   .distinct
+                                                                   .pluck(:spray_wall_route_id)
+                                                                   .to_set
+        end
         render json: serializer(
           SprayWallRouteSerializer,
           routes,
           {
             include: %i[spray_wall_route_holds spray_wall_route_holds.spray_wall_hold my_ascents],
-            params: { current_user: @current_user }
+            params: { current_user: @current_user, route_ids_with_other_users_ascents: route_ids_with_other_users_ascents }
           }
         ), status: :ok
       end
@@ -162,6 +171,30 @@ module Api
         end
       end
 
+      def ascents
+        ascent_spray_wall_routes = @spray_wall_route.ascent_spray_wall_routes.includes(user: { avatar_attachment: :blob })
+        render json: serializer(
+          AscentSprayWallRouteSerializer,
+          ascent_spray_wall_routes,
+          { include: [ :user ], params: { include_attachments: { User: %i[avatar] } } }
+        ), status: :ok
+      end
+
+      def comments
+        comments = @spray_wall_route.comments.map do |comment|
+          comment
+        end
+        @spray_wall_route.ascent_spray_wall_routes.where("comments_count > 0").find_each do |ascent|
+          comments << ascent.ascent_comment
+        end
+        comments = comments.sort_by(&:created_at)
+        render json: serializer(
+          CommentSerializer,
+          comments,
+          { include: [ :user ], params: { include_attachments: { User: %i[avatar] } } }
+        ), status: :ok
+      end
+
       private
 
       def set_current_user
@@ -192,6 +225,14 @@ module Api
           styles: [],
           spray_wall_route_holds_attributes: %i[spray_wall_hold_id hold_type number]
         )
+      end
+
+      def protected_by_spray_wall_state
+        return forbidden if @spray_wall.archived?
+        return unless @spray_wall.draft
+        return if @current_user.super_admin
+
+        forbidden unless @gym.administered_by?(@current_user)
       end
 
       def protected_by_owner

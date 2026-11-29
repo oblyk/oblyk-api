@@ -331,6 +331,16 @@ module Api
 
         assert_response :forbidden
       end
+
+      test "should get groups with active spray walls" do
+        get groups_api_v1_gym_gym_spaces_url(gym_id: @gym.id), headers: @visitor_headers
+
+        assert_response :success
+        json_spray_walls = response.parsed_body["spray_walls"]
+
+        assert_equal [ spray_walls(:my_spray_wall).id ], json_spray_walls.pluck("id")
+        assert_equal spray_walls(:my_spray_wall).app_path, json_spray_walls.first["app_path"]
+      end
     end
   end
 end

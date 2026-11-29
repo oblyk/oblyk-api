@@ -2,6 +2,7 @@
 
 class SprayWallPipeline < ApplicationRecord
   belongs_to :spray_wall
+  belongs_to :outline_holds_ai_service
 
   before_validation :set_status
 
@@ -23,15 +24,23 @@ class SprayWallPipeline < ApplicationRecord
   def create_holds_from_contours_json!
     picture_height = spray_wall.picture_height
     picture_width = spray_wall.picture_width
-    body["contours_json"].each do |contour_json|
-      points = []
-      contour_json["vertices"].each do |xy|
-        points << [ xy["x"].to_f / picture_width, xy["y"].to_f / picture_height ]
+    transaction do
+      body["contours_json"].each do |contour_json|
+        points = contour_json["vertices"].map do |xy|
+          [ xy["x"].to_f / picture_width, xy["y"].to_f / picture_height ]
+        end
+        SprayWallHold.new(spray_wall: spray_wall, points: points, source: "ai_segmentation").save
       end
-      spray_wall.spray_wall_holds << SprayWallHold.new(points: points, source: "ai_segmentation")
+      self.detected_holds_count = body["contours_json"].size
+      self.end_at = Time.zone.now
+      self.status = "completed"
+      save!
     end
+  end
+
+  def failed!
+    self.status = "failed"
     self.end_at = Time.zone.now
-    self.status = "completed"
     save
   end
 

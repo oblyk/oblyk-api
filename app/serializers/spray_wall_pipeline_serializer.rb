@@ -4,7 +4,6 @@ class SprayWallPipelineSerializer < BaseSerializer
   belongs_to :spray_wall
 
   attributes :id,
-             :service,
              :status,
              :start_at,
              :end_at

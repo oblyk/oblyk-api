@@ -162,4 +162,16 @@ class UserTest < ActiveSupport::TestCase
     assert_equal @user.full_name, summary[:full_name]
     assert_equal @user.app_path, summary[:app_path]
   end
+
+  test "friends returns accepted user follows only" do
+    friends = @user.friends
+
+    assert_includes friends, follows(:follow_user_to_user)
+    assert_not_includes friends, follows(:follow_user_to_crag)
+    assert_not_includes friends, follows(:follow_user_to_gym)
+  end
+
+  test "friends excludes pending follows" do
+    assert_not_includes users(:super_admin_user).friends, follows(:follow_user_to_user_pending)
+  end
 end

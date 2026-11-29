@@ -2,15 +2,19 @@
 
 class SprayWallHold < ApplicationRecord
   belongs_to :spray_wall, counter_cache: :spray_wall_holds_count, touch: true
+  has_many :spray_wall_route_holds
 
   scope :active, -> { where(active: true) }
+  scope :inactive, -> { where(active: false) }
   default_scope { order(area: :desc) }
 
   validate :valid_polygon
 
   before_validation :normalize_points, :compute_geometry
-  after_destroy :broadcast_destroy
-  after_save :broadcast
+  before_destroy :check_not_used_in_routes
+  # After commit: never broadcast a hold that could be rolled back (see SprayWallPipeline#create_holds_from_contours_json!)
+  after_destroy_commit :broadcast_destroy
+  after_save_commit :broadcast
 
   def app_path
     "/gyms/#{spray_wall.gym_id}/spray-walls/#{spray_wall_id}/spray-wall-holds/#{id}"
@@ -29,7 +33,23 @@ class SprayWallHold < ApplicationRecord
     ActionCable.server.broadcast "spray_wall_#{spray_wall_id}.spray_wall_hold", data
   end
 
+  def used_in_routes?
+    spray_wall_route_holds.exists?
+  end
+
+  def deactivate!
+    self.active = false
+    save!
+  end
+
   private
+
+  def check_not_used_in_routes
+    return unless used_in_routes?
+
+    errors.add(:base, "used_in_routes")
+    throw :abort
+  end
 
   def normalize_points
     return unless points.is_a?(Array)
@@ -48,6 +68,7 @@ class SprayWallHold < ApplicationRecord
   end
 
   def compute_geometry
+    return unless points.is_a?(Array)
     return if points.size < 3
 
     a = signed_area

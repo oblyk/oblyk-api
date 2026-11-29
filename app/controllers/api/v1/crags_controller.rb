@@ -429,8 +429,12 @@ module Api
       end
 
       def videos
-        videos = Crag.includes(:videos, crag_routes: :videos).find(params[:id]).all_videos
-        render json: videos.map(&:summary_to_json), status: :ok
+        videos = Crag.includes(:videos, crag_routes: :videos, user: { avatar_attachment: :blob }).find(params[:id]).all_videos
+        render json: serializer(
+          VideoSerializer,
+          videos,
+          { include: %i[user], params: { include_attachments: { User: %i[avatar] } } }
+        ), status: :ok
       end
 
       def articles

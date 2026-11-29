@@ -12,6 +12,7 @@ class CreateSprayWalls < ActiveRecord::Migration[8.1]
       t.datetime :archived_at
       t.integer :spray_wall_holds_count, default: 0
       t.integer :spray_wall_routes_count, default: 0
+      t.integer :spray_wall_users_count, default: 0
       t.timestamps
     end
 
@@ -32,13 +33,27 @@ class CreateSprayWalls < ActiveRecord::Migration[8.1]
       t.timestamps
     end
 
+    create_table :outline_holds_ai_services do |t|
+      t.string :name
+      t.text :description
+      t.integer :order
+      t.decimal :version, precision: 6, scale: 1
+      t.string :service_class
+      t.string :end_point
+      t.string :api_key
+      t.datetime :archived_at
+      t.boolean :experimental, default: false
+      t.timestamps
+    end
+
     create_table :spray_wall_pipelines do |t|
       t.references :spray_wall, foreign_key: true
-      t.string :service
+      t.references :outline_holds_ai_service, foreign_key: true
       t.string :status
       t.json :body
       t.datetime :start_at
       t.datetime :end_at
+      t.integer :detected_holds_count
       t.timestamps
     end
 

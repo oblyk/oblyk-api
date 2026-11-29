@@ -1,0 +1,30 @@
+# Spray wall publié, actif
+my_spray_wall:
+  gym: my_gym
+  gym_sector: my_gym_sector
+  name: Spray wall du fond
+  number: 1
+  draft: false
+  opened_at: <%= 1.month.ago %>
+  picture_height: 800
+  picture_width: 1000
+  spray_wall_holds_count: 3
+  spray_wall_routes_count: 2
+
+# Spray wall en brouillon
+draft_spray_wall:
+  gym: my_gym
+  name: Spray wall en préparation
+  number: 2
+  draft: true
+  picture_height: 800
+  picture_width: 1000
+
+# Spray wall publié puis archivé
+archived_spray_wall:
+  gym: my_gym
+  name: Ancien spray wall
+  number: 3
+  draft: false
+  opened_at: <%= 1.year.ago %>
+  archived_at: <%= 1.week.ago %>

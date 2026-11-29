@@ -428,6 +428,8 @@ Rails.application.routes.draw do
           resources :spray_wall_holds
           resources :spray_wall_pipelines, only: %i[index show create]
           resources :spray_wall_routes do
+            get :ascents, on: :member
+            get :comments, on: :member
             get :available_filters, on: :collection
           end
         end
@@ -449,6 +451,7 @@ Rails.application.routes.draw do
         get :gyms_geo_json, on: :member
       end
       resources :reports, only: %i[create]
+      resources :outline_holds_ai_services, only: %i[index]
 
       scope :public do
         get "rocks", controller: :rocks, action: :index

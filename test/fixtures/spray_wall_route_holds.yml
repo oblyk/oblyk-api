@@ -1,0 +1,14 @@
+route_one_start:
+  spray_wall_route: route_one
+  spray_wall_hold: hold_one
+  hold_type: start
+
+route_one_top:
+  spray_wall_route: route_one
+  spray_wall_hold: hold_two
+  hold_type: top
+
+route_two_middle:
+  spray_wall_route: route_two
+  spray_wall_hold: hold_three
+  hold_type: middle

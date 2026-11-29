@@ -149,8 +149,12 @@ module Api
       end
 
       def videos
-        videos = @crag_route.videos
-        render json: videos.map(&:summary_to_json), status: :ok
+        videos = @crag_route.videos.includes(user: { avatar_attachment: :blob })
+        render json: serializer(
+          VideoSerializer,
+          videos,
+          { include: %i[user], params: { include_attachments: { User: %i[avatar] } } }
+        ), status: :ok
       end
 
       def random

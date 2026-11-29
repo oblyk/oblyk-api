@@ -1319,6 +1319,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.index ["name"], name: "index_organizations_on_name", unique: true
   end
 
+  create_table "outline_holds_ai_services", charset: "utf8mb3", force: :cascade do |t|
+    t.string "name"
+    t.text "description"
+    t.integer "order"
+    t.decimal "version", precision: 6, scale: 1
+    t.string "service_class"
+    t.string "end_point"
+    t.string "api_key"
+    t.datetime "archived_at"
+    t.boolean "experimental", default: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
   create_table "parks", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.text "description"
     t.decimal "latitude", precision: 10, scale: 6
@@ -1475,13 +1489,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
 
   create_table "spray_wall_pipelines", charset: "utf8mb3", force: :cascade do |t|
     t.bigint "spray_wall_id"
-    t.string "service"
+    t.bigint "outline_holds_ai_service_id"
     t.string "status"
     t.json "body"
     t.datetime "start_at"
     t.datetime "end_at"
+    t.integer "detected_holds_count"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["outline_holds_ai_service_id"], name: "index_spray_wall_pipelines_on_outline_holds_ai_service_id"
     t.index ["spray_wall_id"], name: "index_spray_wall_pipelines_on_spray_wall_id"
   end
 
@@ -1536,6 +1552,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.datetime "archived_at"
     t.integer "spray_wall_holds_count", default: 0
     t.integer "spray_wall_routes_count", default: 0
+    t.integer "spray_wall_users_count", default: 0
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["gym_id"], name: "index_spray_walls_on_gym_id"
@@ -1772,6 +1789,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
   add_foreign_key "publication_views", "users"
   add_foreign_key "publications", "users", column: "author_id"
   add_foreign_key "spray_wall_holds", "spray_walls"
+  add_foreign_key "spray_wall_pipelines", "outline_holds_ai_services"
   add_foreign_key "spray_wall_pipelines", "spray_walls"
   add_foreign_key "spray_wall_route_holds", "spray_wall_holds"
   add_foreign_key "spray_wall_route_holds", "spray_wall_routes"

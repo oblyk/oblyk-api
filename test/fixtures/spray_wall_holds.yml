@@ -1,0 +1,58 @@
+# Les points sont stockés normalisés (0..1) et en sens horaire (aire signée négative),
+# comme le fait SprayWallHold#normalize_points. La géométrie est pré-calculée.
+
+# Carré 0.1 x 0.1
+hold_one:
+  spray_wall: my_spray_wall
+  points: [[0.1, 0.1], [0.1, 0.2], [0.2, 0.2], [0.2, 0.1]]
+  cx: 0.15
+  cy: 0.15
+  area: 0.01
+  min_x: 0.1
+  min_y: 0.1
+  max_x: 0.2
+  max_y: 0.2
+  source: manual
+  spray_wall_route_holds_count: 1
+
+# Carré 0.1 x 0.1
+hold_two:
+  spray_wall: my_spray_wall
+  points: [[0.3, 0.3], [0.3, 0.4], [0.4, 0.4], [0.4, 0.3]]
+  cx: 0.35
+  cy: 0.35
+  area: 0.01
+  min_x: 0.3
+  min_y: 0.3
+  max_x: 0.4
+  max_y: 0.4
+  source: manual
+  spray_wall_route_holds_count: 1
+
+# Carré 0.2 x 0.2, détecté par l'IA
+hold_three:
+  spray_wall: my_spray_wall
+  points: [[0.5, 0.5], [0.5, 0.7], [0.7, 0.7], [0.7, 0.5]]
+  cx: 0.6
+  cy: 0.6
+  area: 0.04
+  min_x: 0.5
+  min_y: 0.5
+  max_x: 0.7
+  max_y: 0.7
+  source: ai_segmentation
+  confidence: 0.92
+  spray_wall_route_holds_count: 1
+
+# Prise d'un autre spray wall
+draft_hold:
+  spray_wall: draft_spray_wall
+  points: [[0.1, 0.1], [0.1, 0.2], [0.2, 0.2], [0.2, 0.1]]
+  cx: 0.15
+  cy: 0.15
+  area: 0.01
+  min_x: 0.1
+  min_y: 0.1
+  max_x: 0.2
+  max_y: 0.2
+  source: manual

@@ -8,8 +8,24 @@ class SprayWallRouteHold < ApplicationRecord
 
   validates :hold_type, presence: true, inclusion: { in: %w[start middle foot top] }
   validates :spray_wall_hold_id, uniqueness: { scope: :spray_wall_route_id }
+  validate :hold_in_route_spray_wall
+  validate :hold_must_be_active, on: :create
 
   private
+
+  def hold_in_route_spray_wall
+    return unless spray_wall_hold && spray_wall_route
+    return if spray_wall_hold.spray_wall_id == spray_wall_route.spray_wall_id
+
+    errors.add(:spray_wall_hold_id, "must_belong_to_route_spray_wall")
+  end
+
+  def hold_must_be_active
+    return unless spray_wall_hold
+    return if spray_wall_hold.active
+
+    errors.add(:spray_wall_hold_id, "inactive_hold")
+  end
 
   def set_default
     self.hold_type ||= "middle"

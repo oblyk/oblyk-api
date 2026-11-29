@@ -1,0 +1,11 @@
+spray_wall_ascent_one:
+  type: AscentSprayWallRoute
+  user: normal_user
+  gym: my_gym
+  spray_wall_route: route_one
+  released_at: 2026-10-15
+  ascent_status: sent
+  climbing_type: spray_wall
+  gym_grade_level: 0
+  gym_grade_level_length: 1
+  gym_grade_level_color: "#ffff00"

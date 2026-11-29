@@ -1,19 +1,23 @@
 # frozen_string_literal: true
 
 class RoboflowApi
-  ROBOFLOW_OUTLINE_END_POINT = ENV.fetch("ROBOFLOW_OUTLINE_END_POINT", nil)
-  ROBOFLOW_API_KEY = ENV.fetch("ROBOFLOW_API_KEY", nil)
+  attr_accessor :api_key, :end_point
+
+  def initialize(api_key, end_point)
+    @api_key = api_key
+    @end_point = end_point
+  end
 
   # @param [String] image binary content, sent inline so the picture needs no public URL
-  def self.outline_holds(image)
+  def outline_holds(image)
     request = RestClient::Request.execute(
       method: :post,
-      url: ROBOFLOW_OUTLINE_END_POINT,
+      url: @end_point,
       payload: { inputs: { image: { type: "base64", value: Base64.strict_encode64(image) } } }.to_json,
       headers: {
         accept: :json,
         content_type: :json,
-        authorization: "Bearer #{ROBOFLOW_API_KEY}"
+        authorization: "Bearer #{@api_key}"
       },
       timeout: 300,
       open_timeout: 30

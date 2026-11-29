@@ -24,14 +24,14 @@ class Video < ApplicationRecord
   before_validation :init_embedded_code
 
   validates :video_service, presence: true
-  validates :viewable_type, inclusion: { in: %w[Crag CragRoute Gym GymRoute].freeze }
+  validates :viewable_type, inclusion: { in: %w[Crag CragRoute Gym GymRoute SprayWallRoute].freeze }
   validates :video_service, inclusion: { in: VIDEO_SERVICES }
   validates :url, format: { with: URL_REGEXP }, if: proc { |obj| obj.video_service != "oblyk_video" }
 
   validates :video_file, blob: { content_type: :video }, if: proc { |obj| obj.video_service == "oblyk_video" }
 
   def app_path
-    "/videos/#{id}"
+    "/videos/#{viewable_type}/#{viewable_id}/#{id}"
   end
 
   def name
@@ -142,8 +142,8 @@ class Video < ApplicationRecord
   end
 
   def publication_push!(publishable_subject = :new_video)
-    # Do not create publication for embedded video on GymRoute
-    return if viewable_type == "GymRoute" && video_service != "oblyk_video"
+    # Do not create publication for embedded video on GymRoute and SprayWallRoute
+    return if %w[GymRoute SprayWallRoute].include?(viewable_type) && video_service != "oblyk_video"
 
     case viewable_type
     when "CragRoute", "CragSector"
@@ -152,6 +152,9 @@ class Video < ApplicationRecord
     when "GymRoute"
       publishable_type = "Gym"
       publishable_id = viewable.gym_sector&.gym_space&.gym_id
+    when "SprayWallRoute"
+      publishable_type = "Gym"
+      publishable_id = viewable.spray_wall&.gym_id
     else
       publishable_type = viewable_type
       publishable_id = viewable_id

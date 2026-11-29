@@ -1,0 +1,24 @@
+# Bloc coté par niveau de couleur (gym_levels(:four))
+route_one:
+  spray_wall: my_spray_wall
+  user: normal_user
+  name: Le petit bloc
+  styles: ["finger", "technical"]
+  level_index: 0
+  level_length: 1
+  level_color: "#ffff00"
+  foot_authorization: free_foot
+  circus: false
+  spray_wall_holds_count: 2
+  ascents_count: 1
+
+# Bloc coté en cotation
+route_two:
+  spray_wall: my_spray_wall
+  user: other_user
+  name: Le gros bloc
+  styles: ["dynamic"]
+  grade_text: 6b
+  grade_value: <%= Grade.to_value("6b") %>
+  circus: true
+  spray_wall_holds_count: 1

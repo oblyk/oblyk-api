@@ -4,6 +4,8 @@ module Api
   module V1
     class SprayWallsController < ApiController
       include Gymable
+      include UploadVerification
+      include ImageParamsConvert
 
       skip_before_action :protected_by_session, only: %i[index show]
       skip_before_action :protected_by_gym_administrator, only: %i[show index]
@@ -13,6 +15,10 @@ module Api
       def index
         spray_wall = @gym.spray_walls.includes(picture_attachment: :blob)
         spray_wall = spray_wall.where(draft: true, archived_at: nil) if params.fetch(:active, "false") == "true"
+        if params.fetch(:archived, nil)
+          spray_wall = spray_wall.where.not(archived_at: nil) if params[:archived] == "true"
+          spray_wall = spray_wall.where(archived_at: nil) if params[:archived] == "false"
+        end
 
         render json: serializer(
           SprayWallSerializer,
@@ -50,6 +56,7 @@ module Api
 
       def update
         if @spray_wall.update(spray_wall_params)
+          @spray_wall.set_picture_dimension! if spray_wall_params.key?(:picture)
           render json: serializer(
             SprayWallSerializer,
             @spray_wall,
@@ -72,16 +79,20 @@ module Api
         return unless verify_file picture_params[:picture], :image
 
         params[:spray_wall][:picture] = convert_image_on_params %i[spray_wall picture]
-        @spray_wall.update picture_params
-        head :no_content
+        if @spray_wall.update(picture_params)
+          @spray_wall.set_picture_dimension!
+          head :no_content
+        else
+          render json: { error: @spray_wall.errors }, status: :unprocessable_content
+        end
       end
 
-      def archive
+      def archived
         @spray_wall.archive!
         head :no_content
       end
 
-      def unarchive
+      def unarchived
         @spray_wall.unarchive!
         head :no_content
       end
@@ -108,7 +119,6 @@ module Api
         params.require(:spray_wall).permit(
           :name,
           :gym_sector_id,
-          :gym_space_id,
           :picture
         )
       end

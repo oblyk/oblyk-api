@@ -142,6 +142,12 @@ class Gym < ApplicationRecord
     gym_administrators.exists?(user_id: user.id)
   end
 
+  def administrator_has_role?(user, role)
+    return false unless user
+
+    gym_administrators.find_by(user_id: user.id)&.roles&.include?(role) || false
+  end
+
   def administered!
     self.boulder_ranking ||= "division"
     self.sport_climbing_ranking ||= "point_by_grade"

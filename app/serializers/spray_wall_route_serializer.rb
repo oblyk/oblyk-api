@@ -25,8 +25,10 @@ class SprayWallRouteSerializer < BaseSerializer
              :foot_authorization,
              :circus,
              :spray_wall_holds_count,
+             :inactive_holds_count,
              :ascents_count,
              :comments_count,
+             :all_comments_count,
              :likes_count,
              :videos_count,
              :created_at,
@@ -37,10 +39,16 @@ class SprayWallRouteSerializer < BaseSerializer
   attribute :current_user do |object, params|
     is_author = params[:current_user]&.id == object.user_id
     can_be_edit = is_author && object.ascents_count.zero?
+    # params[:route_ids_with_other_users_ascents] is preloaded by index to avoid one query per route
+    other_users_ascents = if params.key?(:route_ids_with_other_users_ascents)
+                            params[:route_ids_with_other_users_ascents].include?(object.id)
+                          else
+                            is_author && object.other_users_ascents?
+                          end
     {
       is_author: is_author,
       can_be_edit: can_be_edit,
-      can_be_destroy: can_be_edit
+      can_be_destroy: is_author && !other_users_ascents
     }
   end
 end

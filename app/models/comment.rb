@@ -14,7 +14,7 @@ class Comment < ApplicationRecord
   before_validation :normalize_blank_values
 
   validates :body, presence: true
-  validates :commentable_type, inclusion: { in: %w[Crag CragSector CragRoute GuideBookPaper Area Gym GymRoute Article Comment Ascent Publication].freeze }
+  validates :commentable_type, inclusion: { in: %w[Crag CragSector CragRoute GuideBookPaper Area Gym GymRoute Article Comment Ascent Publication SprayWallRoute].freeze }
 
   after_create :create_notification!
   after_create :refresh_comments_count!
@@ -84,7 +84,7 @@ class Comment < ApplicationRecord
   end
 
   def refresh_comments_count!
-    return unless commentable_type == "GymRoute"
+    return if %w[GymRoute SprayWallRoute].exclude? commentable_type
 
     commentable.refresh_all_comments_count!
   end

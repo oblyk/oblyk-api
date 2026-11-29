@@ -19,20 +19,17 @@ module Api
       end
 
       def show
-        render json: serializer(
-          SprayWallPipelineSerializer,
-          @spray_wall_pipeline,
-          {
-            include: %i[spray_wall_holds],
-            params: { include_attachments: { SprayWall: %i[picture] } }
-          }
-        ), status: :ok
+        render json: serializer(SprayWallPipelineSerializer, @spray_wall_pipeline), status: :ok
       end
 
       def create
-        spray_wall_pipeline = SprayWallPipeline.new
+        unless @spray_wall.picture.attached?
+          render json: { error: { base: %w[picture_required] } }, status: :unprocessable_content
+          return
+        end
+
+        spray_wall_pipeline = SprayWallPipeline.new(spray_wall_pipeline_params)
         spray_wall_pipeline.status = "initialised"
-        spray_wall_pipeline.service = "roboflow"
         spray_wall_pipeline.spray_wall = @spray_wall
         if spray_wall_pipeline.save
           spray_wall_pipeline.run!
@@ -53,6 +50,10 @@ module Api
 
       def set_spray_wall_pipeline
         @spray_wall_pipeline = @spray_wall.spray_wall_pipelines.find params[:id]
+      end
+
+      def spray_wall_pipeline_params
+        params.require(:spray_wall_pipeline).permit(:outline_holds_ai_service_id)
       end
     end
   end

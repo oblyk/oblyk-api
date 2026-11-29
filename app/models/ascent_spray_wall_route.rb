@@ -75,6 +75,7 @@ class AscentSprayWallRoute < Ascent
 
   def update_spray_wall_route!
     return unless spray_wall_route
+    return if destroyed_by_association
 
     spray_wall_route.refresh_count!
   end
