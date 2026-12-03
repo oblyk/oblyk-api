@@ -73,7 +73,6 @@ class SprayWallTest < ActiveSupport::TestCase
   end
 
   test "published scope returns non draft spray walls" do
-    skip "BUG: SprayWall.published utilise where.not(draft: false) et renvoie les brouillons"
     published = @gym.spray_walls.published
 
     assert_includes published, @spray_wall

@@ -15,8 +15,7 @@ module Api
         order_by = params.fetch(:order_by, nil)
         direction = params.fetch(:direction, "asc") == "asc" ? "ASC" : "DESC"
         page = params.fetch(:page, 1).to_i
-        filters = params.fetch(:filters, [])
-        filters = filters.map { |filter| JSON.parse(filter) }
+        filters = parse_filters(params.fetch(:filters, []))
 
         routes = @spray_wall.spray_wall_routes.includes(:gym, :spray_wall, :my_ascents, spray_wall_route_holds: :spray_wall_hold)
 
@@ -25,6 +24,10 @@ module Api
             routes = routes.where("JSON_CONTAINS(spray_wall_routes.styles, JSON_QUOTE(:style))", style: filter["value"])
           elsif filter["type"] == "user"
             routes = routes.where(user_id: filter["value"].to_i)
+          elsif filter["type"] == "spray_wall_route_variants"
+            routes = routes.where(spray_wall_route_parent_id: filter["value"].to_i)
+          elsif filter["type"] == "hide_spray_wall_route_variants" && filter["value"] == true
+            routes = routes.where(spray_wall_route_parent_id: nil)
           elsif filter["type"] == "spray_wall_hold"
             routes = routes.where(
               SprayWallRouteHold.where("spray_wall_route_holds.spray_wall_route_id = spray_wall_routes.id")
@@ -52,19 +55,27 @@ module Api
 
         routes = routes.page(page)
         route_ids_with_other_users_ascents = Set.new
+        route_ids_with_other_users_sent_ascents = Set.new
         if @current_user
-          route_ids_with_other_users_ascents = AscentSprayWallRoute.where(spray_wall_route_id: routes.map(&:id))
-                                                                   .where.not(user_id: @current_user.id)
-                                                                   .distinct
-                                                                   .pluck(:spray_wall_route_id)
-                                                                   .to_set
+          AscentSprayWallRoute.where(spray_wall_route_id: routes.map(&:id))
+                              .where.not(user_id: @current_user.id)
+                              .distinct
+                              .pluck(:spray_wall_route_id, :ascent_status)
+                              .each do |spray_wall_route_id, ascent_status|
+            route_ids_with_other_users_ascents << spray_wall_route_id
+            route_ids_with_other_users_sent_ascents << spray_wall_route_id if ascent_status != "project"
+          end
         end
         render json: serializer(
           SprayWallRouteSerializer,
           routes,
           {
             include: %i[spray_wall_route_holds spray_wall_route_holds.spray_wall_hold my_ascents],
-            params: { current_user: @current_user, route_ids_with_other_users_ascents: route_ids_with_other_users_ascents }
+            params: {
+              current_user: @current_user,
+              route_ids_with_other_users_ascents: route_ids_with_other_users_ascents,
+              route_ids_with_other_users_sent_ascents: route_ids_with_other_users_sent_ascents
+            }
           }
         ), status: :ok
       end
@@ -222,6 +233,7 @@ module Api
           :foot_authorization,
           :sub_level,
           :circus,
+          :spray_wall_route_parent_id,
           styles: [],
           spray_wall_route_holds_attributes: %i[spray_wall_hold_id hold_type number]
         )
@@ -237,6 +249,15 @@ module Api
 
       def protected_by_owner
         forbidden if @current_user.id != @spray_wall_route.user_id
+      end
+
+      def parse_filters(raw_filters)
+        Array.wrap(raw_filters).filter_map do |raw_filter|
+          filter = JSON.parse(raw_filter.to_s)
+          filter if filter.is_a?(Hash)
+        rescue JSON::ParserError
+          nil
+        end
       end
     end
   end

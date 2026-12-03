@@ -55,24 +55,15 @@ module Api
       # show
 
       test "should show ascent" do
-        skip "BUG: show appelle detail_to_json qui est commenté dans AscentSprayWallRoute (NoMethodError)"
         get api_v1_ascent_spray_wall_route_url(@ascent), headers: @owner_headers
 
         assert_response :success
       end
 
       test "should not show ascent of another user" do
-        skip "À CONFIRMER: show ne vérifie pas que l'ascension appartient à l'utilisateur connecté"
         get api_v1_ascent_spray_wall_route_url(@ascent), headers: @other_headers
 
         assert_response :forbidden
-      end
-
-      test "should get gym_routes_infos_in_logbook" do
-        skip "BUG: la route gym_routes_infos_in_logbook est déclarée mais l'action n'existe pas"
-        get gym_routes_infos_in_logbook_api_v1_ascent_spray_wall_routes_url, headers: @owner_headers
-
-        assert_response :success
       end
 
       # create

@@ -68,9 +68,49 @@ class AscentSprayWallRouteTest < ActiveSupport::TestCase
   end
 
   test "invalid when gym_grade_level is out of range" do
-    skip "BUG: levels[gym_grade_level] vaut nil -> NoMethodError sur ['color']"
+    ascent = new_ascent(gym_grade_level: 10)
 
-    assert_not new_ascent(gym_grade_level: 10).valid?
+    assert_not ascent.valid?
+    assert_predicate ascent.errors[:gym_grade_level], :any?
+    assert_nil ascent.gym_grade_level_color
+  end
+
+  test "invalid when gym_grade_level is negative" do
+    ascent = new_ascent(gym_grade_level: -1)
+
+    assert_not ascent.valid?
+    assert_predicate ascent.errors[:gym_grade_level], :any?
+  end
+
+  test "invalid when gym_grade_level becomes out of range after a valid level" do
+    ascent = new_ascent(gym_grade_level: 0)
+    ascent.save!
+    ascent.gym_grade_level = 10
+
+    assert_not ascent.valid?
+    assert_predicate ascent.errors[:gym_grade_level], :any?
+  end
+
+  test "invalid when gym has no spray wall level" do
+    @gym_level.destroy!
+    ascent = new_ascent(gym_grade_level: 0)
+
+    assert_not ascent.valid?
+    assert_predicate ascent.errors[:gym_grade_level], :any?
+  end
+
+  test "invalid when spray wall level has no levels" do
+    @gym_level.update!(levels: nil)
+    ascent = new_ascent(gym_grade_level: 0)
+
+    assert_not ascent.valid?
+    assert_predicate ascent.errors[:gym_grade_level], :any?
+  end
+
+  test "valid without gym_grade_level when gym has no spray wall level" do
+    @gym_level.destroy!
+
+    assert_predicate new_ascent, :valid?
   end
 
   test "save and destroy refresh route ascents_count" do

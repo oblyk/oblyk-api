@@ -104,7 +104,6 @@ module Api
       end
 
       test "should not fail with invalid json filter" do
-        skip "BUG: JSON.parse sur un filtre invalide lève JSON::ParserError (500)"
         get index_url, params: { filters: [ "not json" ] }, headers: @public_headers
 
         assert_response :success
@@ -134,13 +133,23 @@ module Api
         assert current_user["can_be_edit"]
       end
 
-      test "author cannot edit route with ascents" do
+      test "author can edit route with only his own ascents" do
         get route_url(@route_one), headers: @owner_headers
 
         current_user = response.parsed_body["data"]["attributes"]["current_user"]
 
         assert current_user["is_author"]
+        assert current_user["can_be_edit"]
+      end
+
+      test "author cannot fully edit route sent by other users" do
+        AscentSprayWallRoute.create!(spray_wall_route: @route_one, user: users(:other_user), ascent_status: "sent", released_at: Date.current)
+        get route_url(@route_one), headers: @owner_headers
+
+        current_user = response.parsed_body["data"]["attributes"]["current_user"]
+
         assert_not current_user["can_be_edit"]
+        assert current_user["can_edit_details"]
       end
 
       test "should return not found for route of another spray wall" do
@@ -253,6 +262,14 @@ module Api
         assert_predicate response.parsed_body["error"]["grade_text"], :present?
       end
 
+      test "should not create route with out of range level_index" do
+        assert_no_difference("SprayWallRoute.count") do
+          post index_url, params: { spray_wall_route: { level_index: 10 } }, headers: @other_headers, as: :json
+        end
+        assert_response :unprocessable_content
+        assert_predicate response.parsed_body["error"]["level_index"], :present?
+      end
+
       test "should not create route with invalid foot authorization" do
         assert_no_difference("SprayWallRoute.count") do
           post index_url, params: { spray_wall_route: { foot_authorization: "hand" } }, headers: @other_headers, as: :json
@@ -307,6 +324,101 @@ module Api
         assert_response :forbidden
       end
 
+      # variants
+
+      test "should create a variant of a route of the same spray wall" do
+        assert_difference("SprayWallRoute.count", 1) do
+          post index_url, params: { spray_wall_route: { name: "Variante", spray_wall_route_parent_id: @route_one.id } }, headers: @other_headers, as: :json
+        end
+        assert_response :success
+        assert_equal @route_one.id, response.parsed_body["data"]["attributes"]["spray_wall_route_parent_id"]
+        assert_equal 1, @route_one.reload.spray_wall_route_variants_count
+      end
+
+      test "should notify the parent author when creating a variant" do
+        assert_difference -> { users(:normal_user).notifications.where(notification_type: "new_spray_wall_route_variant").count }, 1 do
+          post index_url, params: { spray_wall_route: { name: "Variante", spray_wall_route_parent_id: @route_one.id } }, headers: @other_headers, as: :json
+        end
+        assert_response :success
+      end
+
+      test "should not notify when creating a variant of his own route" do
+        assert_no_difference("Notification.count") do
+          post index_url, params: { spray_wall_route: { name: "Variante", spray_wall_route_parent_id: @route_two.id } }, headers: @other_headers, as: :json
+        end
+        assert_response :success
+      end
+
+      test "should not create a variant of a route of another spray wall" do
+        other_wall_route = SprayWallRoute.create!(spray_wall: spray_walls(:draft_spray_wall), user: users(:other_user), name: "Ailleurs")
+
+        assert_no_difference("SprayWallRoute.count") do
+          post index_url, params: { spray_wall_route: { name: "Variante", spray_wall_route_parent_id: other_wall_route.id } }, headers: @other_headers, as: :json
+        end
+        assert_response :unprocessable_content
+        assert_predicate response.parsed_body["error"]["spray_wall_route_parent_id"], :present?
+        assert_equal 0, other_wall_route.reload.spray_wall_route_variants_count
+      end
+
+      test "should not change the parent of a route" do
+        patch route_url(@route_two), params: { spray_wall_route: { spray_wall_route_parent_id: @route_one.id } }, headers: @other_headers, as: :json
+
+        assert_response :unprocessable_content
+        assert_includes response.parsed_body["error"]["spray_wall_route_parent_id"], "can_not_be_changed"
+        assert_nil @route_two.reload.spray_wall_route_parent_id
+      end
+
+      test "should not create a variant identical to its parent" do
+        assert_no_difference("SprayWallRoute.count") do
+          post index_url,
+               params: {
+                 spray_wall_route: {
+                   name: "Copie",
+                   spray_wall_route_parent_id: @route_two.id,
+                   circus: true,
+                   spray_wall_route_holds_attributes: [ { spray_wall_hold_id: spray_wall_holds(:hold_three).id, hold_type: "middle" } ]
+                 }
+               },
+               headers: @owner_headers, as: :json
+        end
+        assert_response :unprocessable_content
+        assert_includes response.parsed_body["error"]["base"], "identical_to_parent"
+      end
+
+      test "should filter index by variants of a route" do
+        variant = SprayWallRoute.create!(spray_wall: @spray_wall, user: users(:other_user), name: "Variante", spray_wall_route_parent: @route_one)
+        SprayWallRoute.create!(spray_wall: @spray_wall, user: users(:other_user), name: "Sous-variante", spray_wall_route_parent: variant, circus: true)
+
+        get_index(filters: [ { type: "spray_wall_route_variants", value: @route_one.id } ])
+
+        assert_equal [ variant.id ], data_ids
+      end
+
+      test "should hide variants in index" do
+        SprayWallRoute.create!(spray_wall: @spray_wall, user: users(:other_user), name: "Variante", spray_wall_route_parent: @route_one)
+
+        get_index(filters: [ { type: "hide_spray_wall_route_variants", value: true } ])
+
+        assert_equal [ @route_one.id, @route_two.id ].sort, data_ids.sort
+      end
+
+      test "should combine hide variants with another filter" do
+        SprayWallRoute.create!(spray_wall: @spray_wall, user: users(:normal_user), name: "Variante", spray_wall_route_parent: @route_two)
+
+        get_index(filters: [ { type: "hide_spray_wall_route_variants", value: true }, { type: "user", value: users(:normal_user).id } ])
+
+        assert_equal [ @route_one.id ], data_ids
+      end
+
+      test "should update a variant giving the same parent" do
+        variant = SprayWallRoute.create!(spray_wall: @spray_wall, user: users(:other_user), name: "Variante", spray_wall_route_parent: @route_one)
+
+        patch route_url(variant), params: { spray_wall_route: { name: "Renommée", spray_wall_route_parent_id: @route_one.id } }, headers: @other_headers, as: :json
+
+        assert_response :success
+        assert_equal "Renommée", variant.reload.name
+      end
+
       # update
 
       test "should update route by owner" do
@@ -317,6 +429,48 @@ module Api
 
         assert_equal "Renommé", @route_two.name
         assert_equal Grade.to_value("7a"), @route_two.grade_value
+      end
+
+      test "should not update holds of a route sent by other users" do
+        AscentSprayWallRoute.create!(spray_wall_route: @route_two, user: users(:normal_user), ascent_status: "sent", released_at: Date.current)
+
+        patch route_url(@route_two),
+              params: { spray_wall_route: { spray_wall_route_holds_attributes: [ { spray_wall_hold_id: spray_wall_holds(:hold_one).id } ] } },
+              headers: @other_headers, as: :json
+
+        assert_response :unprocessable_content
+        assert_includes response.parsed_body["error"]["base"], "locked_by_other_users_ascents"
+        assert_equal [ spray_wall_holds(:hold_three).id ], @route_two.reload.spray_wall_route_holds.map(&:spray_wall_hold_id)
+      end
+
+      test "should update details of a route sent by other users" do
+        AscentSprayWallRoute.create!(spray_wall_route: @route_two, user: users(:normal_user), ascent_status: "sent", released_at: Date.current)
+
+        patch route_url(@route_two),
+              params: {
+                spray_wall_route: {
+                  name: "Renommé",
+                  grade_text: "7a",
+                  spray_wall_route_holds_attributes: [ { spray_wall_hold_id: spray_wall_holds(:hold_three).id, hold_type: "middle" } ]
+                }
+              },
+              headers: @other_headers, as: :json
+
+        assert_response :success
+        assert_equal "Renommé", @route_two.reload.name
+      end
+
+      test "index exposes can_be_edit according to other users sent ascents" do
+        AscentSprayWallRoute.create!(spray_wall_route: @route_two, user: users(:normal_user), ascent_status: "project", released_at: Date.current)
+        sent_route = SprayWallRoute.create!(spray_wall: @spray_wall, user: users(:other_user), name: "Enchaîné")
+        AscentSprayWallRoute.create!(spray_wall_route: sent_route, user: users(:normal_user), ascent_status: "sent", released_at: Date.current)
+
+        get index_url, headers: @other_headers
+
+        assert_response :success
+        can_be_edit = response.parsed_body["data"].to_h { |r| [ r["attributes"]["name"], r["attributes"]["current_user"]["can_be_edit"] ] }
+
+        assert_equal({ "Le petit bloc" => false, "Le gros bloc" => true, "Enchaîné" => false }, can_be_edit)
       end
 
       test "should not update route of another user" do

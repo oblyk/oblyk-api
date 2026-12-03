@@ -5,6 +5,7 @@ module Api
     class GymClimbingStylesController < ApiController
       include Gymable
 
+      skip_before_action :protected_by_gym_administrator, only: %i[index]
       before_action -> { can? GymRole::MANAGE_SPACE }, except: %i[index]
 
       def index

@@ -3,7 +3,7 @@
 class Notification < ApplicationRecord
   include Readable
 
-  NOTIFIABLE_TYPE_LIST = %w[User ConversationMessage Like Comment Publication].freeze
+  NOTIFIABLE_TYPE_LIST = %w[User ConversationMessage Like Comment Publication SprayWallRoute].freeze
   NOTIFICATION_TYPE_LIST = %w[
     new_message
     new_follower
@@ -12,6 +12,7 @@ class Notification < ApplicationRecord
     new_publication
     new_like
     new_reply
+    new_spray_wall_route_variant
   ].freeze
 
   EMAILABLE_NOTIFICATION_LIST = %w[
@@ -39,7 +40,7 @@ class Notification < ApplicationRecord
       notifiable.first_name
     elsif notifiable_type == "Article"
       notifiable.name
-    elsif %w[ConversationMessage Like Comment].include? notifiable_type
+    elsif %w[ConversationMessage Like Comment SprayWallRoute].include? notifiable_type
       notifiable.user.first_name
     elsif notifiable_type == "Publication"
       notifiable.publishable.name
@@ -47,7 +48,7 @@ class Notification < ApplicationRecord
   end
 
   def app_path
-    if %w[new_follower subscribe_accepted request_for_follow_up new_reply new_publication new_message].include? notification_type
+    if %w[new_follower subscribe_accepted request_for_follow_up new_reply new_publication new_message new_spray_wall_route_variant].include? notification_type
       notifiable.app_path
     elsif notification_type == "new_like"
       notifiable.likeable.app_path

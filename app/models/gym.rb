@@ -148,6 +148,10 @@ class Gym < ApplicationRecord
     gym_administrators.find_by(user_id: user.id)&.roles&.include?(role) || false
   end
 
+  def spray_wall_level
+    gym_levels.find_by(climbing_type: Climb::SPRAY_WALL)
+  end
+
   def administered!
     self.boulder_ranking ||= "division"
     self.sport_climbing_ranking ||= "point_by_grade"

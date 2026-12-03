@@ -86,8 +86,7 @@ module Api
         route_ids = params.fetch(:route_ids, nil)
         direction = params.fetch(:direction, "asc") == "asc" ? "ASC" : "DESC"
         dismounted = params.fetch(:dismounted, "false") == "true"
-        filters = params.fetch(:filters, [])
-        filters = filters.map { |filter| JSON.parse(filter) }
+        filters = parse_filters(params.fetch(:filters, []))
 
         routes = if @gym_space.present?
                    @gym_space.gym_routes
@@ -458,6 +457,15 @@ module Api
           :number_of_columns,
           gym_route_ids: %i[]
         )
+      end
+
+      def parse_filters(raw_filters)
+        Array.wrap(raw_filters).filter_map do |raw_filter|
+          filter = JSON.parse(raw_filter.to_s)
+          filter if filter.is_a?(Hash)
+        rescue JSON::ParserError
+          nil
+        end
       end
     end
   end

@@ -59,6 +59,7 @@ class CreateSprayWalls < ActiveRecord::Migration[8.1]
 
     create_table :spray_wall_routes do |t|
       t.references :spray_wall, foreign_key: true
+      t.references :spray_wall_route_parent, index: true, foreign_key: { to_table: :spray_wall_routes }
       t.references :user, foreign_key: true
       t.string :name
       t.text :comment
@@ -81,6 +82,7 @@ class CreateSprayWalls < ActiveRecord::Migration[8.1]
       t.integer :all_comments_count, default: 0
       t.integer :likes_count, default: 0
       t.integer :videos_count, default: 0
+      t.integer :spray_wall_route_variants_count, default: 0
       t.datetime :archived_at
       t.timestamps
     end

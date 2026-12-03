@@ -1514,6 +1514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
 
   create_table "spray_wall_routes", charset: "utf8mb3", force: :cascade do |t|
     t.bigint "spray_wall_id"
+    t.bigint "spray_wall_route_parent_id"
     t.bigint "user_id"
     t.string "name"
     t.text "comment"
@@ -1533,10 +1534,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.integer "all_comments_count", default: 0
     t.integer "likes_count", default: 0
     t.integer "videos_count", default: 0
+    t.integer "spray_wall_route_variants_count", default: 0
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["spray_wall_id"], name: "index_spray_wall_routes_on_spray_wall_id"
+    t.index ["spray_wall_route_parent_id"], name: "index_spray_wall_routes_on_spray_wall_route_parent_id"
     t.index ["user_id"], name: "index_spray_wall_routes_on_user_id"
   end
 
@@ -1793,6 +1796,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
   add_foreign_key "spray_wall_pipelines", "spray_walls"
   add_foreign_key "spray_wall_route_holds", "spray_wall_holds"
   add_foreign_key "spray_wall_route_holds", "spray_wall_routes"
+  add_foreign_key "spray_wall_routes", "spray_wall_routes", column: "spray_wall_route_parent_id"
   add_foreign_key "spray_wall_routes", "spray_walls"
   add_foreign_key "spray_wall_routes", "users"
   add_foreign_key "spray_walls", "gym_sectors"

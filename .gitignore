@@ -56,3 +56,6 @@ config/gsc.keyfile.json
 
 # Ignore key files for decrypting credentials and more.
 /config/*.key
+
+# Ignore Claude local settings
+.claude/

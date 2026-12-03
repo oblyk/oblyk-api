@@ -8,6 +8,7 @@ class AscentSprayWallRoute < Ascent
   has_one :ascent_comment, class_name: "Comment", as: :commentable, dependent: :destroy
 
   before_validation :historize_ascents
+  validate :gym_grade_level_validation
 
   after_destroy :update_spray_wall_route!
   after_save :update_spray_wall_route!
@@ -96,12 +97,30 @@ class AscentSprayWallRoute < Ascent
 
     # Historize grade like blue, red, etc.
     if gym_grade_level.present?
-      gym_level = spray_wall_route.gym.gym_levels.find_by(climbing_type: :spray_wall)
-      color = gym_level.levels[gym_grade_level]["color"]
+      level = spray_wall_level_at(gym_grade_level)
+      return unless level
 
-      self.gym_grade_level_length = gym_level.levels.size
-      self.gym_grade_level_color = color
-      self.gym_grade_sub_level_max = gym_level.sub_level_max if gym_level.sub_level_enabled
+      self.gym_grade_level_length = spray_wall_gym_level.levels.size
+      self.gym_grade_level_color = level["color"]
+      self.gym_grade_sub_level_max = spray_wall_gym_level.sub_level_max if spray_wall_gym_level.sub_level_enabled
     end
+  end
+
+  def spray_wall_gym_level
+    @spray_wall_gym_level ||= spray_wall_route&.gym&.spray_wall_level
+  end
+
+  # Return nil if level doesn't exist (no GymLevel, no levels, index out of range or negative)
+  def spray_wall_level_at(index)
+    return if index.nil? || index.negative?
+
+    spray_wall_gym_level&.levels&.[](index)
+  end
+
+  def gym_grade_level_validation
+    return if gym_grade_level.nil?
+    return if spray_wall_level_at(gym_grade_level)
+
+    errors.add(:gym_grade_level, I18n.t("activerecord.errors.messages.inclusion"))
   end
 end

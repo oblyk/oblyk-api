@@ -3,13 +3,16 @@
 class SprayWallRoute < ApplicationRecord
   belongs_to :spray_wall, counter_cache: :spray_wall_routes_count
   belongs_to :user
+  belongs_to :spray_wall_route_parent, class_name: "SprayWallRoute", optional: true, counter_cache: :spray_wall_route_variants_count
   has_one :gym, through: :spray_wall
+  has_many :spray_wall_route_variants, class_name: "SprayWallRoute", dependent: :nullify, foreign_key: :spray_wall_route_parent_id
   has_many :spray_wall_route_holds, dependent: :destroy
   has_many :spray_wall_holds, through: :spray_wall_route_holds
   has_many :ascent_spray_wall_routes, dependent: :destroy
   has_many :likes, as: :likeable, dependent: :destroy
   has_many :comments, as: :commentable, dependent: :destroy
   has_many :videos, as: :viewable, dependent: :destroy
+  has_many :notifications, as: :notifiable, dependent: :destroy
   has_many :my_ascents,
            lambda {
              where(user_id: Current.user_id)
@@ -18,12 +21,20 @@ class SprayWallRoute < ApplicationRecord
            class_name: "AscentSprayWallRoute",
            inverse_of: :spray_wall_route
 
+  LOCKED_VARIANT_ATTRIBUTES = %w[foot_authorization circus].freeze
+
   validate :grade_validation
+  validate :level_index_validation
+  validate :definition_locked_by_other_users_ascents, on: :update
+  validate :spray_wall_route_parent_validation
+  validate :spray_wall_route_parent_unchanged, on: :update
+  validate :identical_to_parent_validation
   validates :foot_authorization, inclusion: { in: FootAuthorization::LIST }, allow_blank: true
 
   before_validation :set_grade_value
   before_validation :historize_level_information
   before_save :historize_sub_level_max
+  after_create :create_variant_notification!
   before_destroy :check_no_other_users_ascents, prepend: true
   after_save :refresh_spray_wall_route_users_count!
 
@@ -34,7 +45,7 @@ class SprayWallRoute < ApplicationRecord
   end
 
   def app_path
-    "/gyms/#{gym_id}/#{spray_wall.gym.slug_name}/spray-walls/#{spray_wall_id}/spray-wall-routes/#{id}"
+    "/gyms/#{gym_id}/#{spray_wall.gym.slug_name}/spray-walls/#{spray_wall_id}?spray_wall_route=#{id}"
   end
 
   def inactive_holds_count
@@ -54,27 +65,24 @@ class SprayWallRoute < ApplicationRecord
   def historize_level_information
     return unless level_index_changed?
 
-    if level_index
-      gym_level = gym.gym_levels.find_by(climbing_type: :spray_wall)
-      level = gym_level.levels[level_index]
-      self.level_length = gym_level.levels.count
-      self.level_color = level["color"]
-    else
-      self.level_length = nil
-      self.level_color = nil
-    end
+    level = spray_wall_level_at(level_index)
+    self.level_length = level ? spray_wall_gym_level.levels.size : nil
+    self.level_color = level&.dig("color")
   end
 
   def historize_sub_level_max
     return unless sub_level_changed?
     return if sub_level.blank?
 
-    gym_level = gym.gym_levels.find_by(climbing_type: :spray_wall)
-    self.sub_level_max = gym_level.sub_level_max if gym_level.sub_level_enabled
+    self.sub_level_max = spray_wall_gym_level.sub_level_max if spray_wall_gym_level&.sub_level_enabled
   end
 
   def other_users_ascents?
     ascent_spray_wall_routes.where.not(user_id: user_id).exists?
+  end
+
+  def other_users_sent_ascents?
+    ascent_spray_wall_routes.where.not(user_id: user_id).where.not(ascent_status: "project").exists?
   end
 
   def refresh_count!
@@ -88,7 +96,81 @@ class SprayWallRoute < ApplicationRecord
     save
   end
 
+  protected
+
+  def definition_signature
+    holds = spray_wall_route_holds.reject(&:marked_for_destruction?).map do |route_hold|
+      [ route_hold.spray_wall_hold_id, route_hold.hold_type.presence, route_hold.hold_rule.presence, route_hold.number ]
+    end
+    [ foot_authorization.presence, circus.present?, holds.sort_by(&:to_s) ]
+  end
+
   private
+
+  def spray_wall_gym_level
+    @spray_wall_gym_level ||= gym&.spray_wall_level
+  end
+
+  def spray_wall_level_at(index)
+    return if index.nil? || index.negative?
+
+    spray_wall_gym_level&.levels&.[](index)
+  end
+
+  def definition_locked_by_other_users_ascents
+    return unless definition_changed?
+    return unless other_users_sent_ascents?
+
+    errors.add(:base, "locked_by_other_users_ascents")
+  end
+
+  def definition_changed?
+    return true if LOCKED_VARIANT_ATTRIBUTES.any? { |attribute| will_save_change_to_attribute?(attribute) }
+    return false unless spray_wall_route_holds.loaded?
+
+    spray_wall_route_holds.any? do |route_hold|
+      route_hold.new_record? || route_hold.marked_for_destruction? || route_hold.changed?
+    end
+  end
+
+  def level_index_validation
+    return if level_index.nil?
+    return if spray_wall_level_at(level_index)
+
+    errors.add(:level_index, I18n.t("activerecord.errors.messages.inclusion"))
+  end
+
+  def spray_wall_route_parent_validation
+    return if spray_wall_route_parent_id.nil?
+    return if spray_wall_route_parent && spray_wall_route_parent.spray_wall_id == spray_wall_id
+
+    errors.add(:spray_wall_route_parent_id, I18n.t("activerecord.errors.messages.inclusion"))
+  end
+
+  def spray_wall_route_parent_unchanged
+    return unless will_save_change_to_spray_wall_route_parent_id?
+
+    errors.add(:spray_wall_route_parent_id, "can_not_be_changed")
+  end
+
+  def identical_to_parent_validation
+    return if spray_wall_route_parent.nil?
+    return unless new_record? || definition_changed?
+    return unless definition_signature == spray_wall_route_parent.definition_signature
+
+    errors.add(:base, "identical_to_parent")
+  end
+
+  def create_variant_notification!
+    return if spray_wall_route_parent.nil?
+    return if spray_wall_route_parent.user_id == user_id
+
+    Notification.create(
+      notification_type: "new_spray_wall_route_variant",
+      notifiable: self,
+      user: spray_wall_route_parent.user
+    )
+  end
 
   def refresh_spray_wall_route_users_count!
     spray_wall.refresh_spray_wall_users_count!

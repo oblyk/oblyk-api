@@ -29,7 +29,7 @@ module Api
       end
 
       def show
-        render json: serializer(@ascent_spray_wall_route, ascent_spray_wall_routes), status: :ok
+        render json: serializer(AscentSprayWallRouteSerializer, @ascent_spray_wall_route), status: :ok
       end
 
       def create

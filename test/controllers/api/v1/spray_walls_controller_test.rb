@@ -29,7 +29,6 @@ module Api
       end
 
       test "should get index of active spray walls only" do
-        skip "BUG ? index?active=true filtre sur draft: true (brouillons) alors que le scope active est draft: false"
         get api_v1_gym_spray_walls_url(gym_id: @gym.id, active: "true"), headers: @public_headers
 
         assert_response :success
