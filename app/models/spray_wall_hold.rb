@@ -12,7 +12,6 @@ class SprayWallHold < ApplicationRecord
 
   before_validation :normalize_points, :compute_geometry
   before_destroy :check_not_used_in_routes
-  # After commit: never broadcast a hold that could be rolled back (see SprayWallPipeline#create_holds_from_contours_json!)
   after_destroy_commit :broadcast_destroy
   after_save_commit :broadcast
 

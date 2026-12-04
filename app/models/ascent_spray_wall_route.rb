@@ -13,52 +13,6 @@ class AscentSprayWallRoute < Ascent
   after_destroy :update_spray_wall_route!
   after_save :update_spray_wall_route!
 
-  # def logbook_summary_to_json
-  #   {
-  #     id: id,
-  #     spray_wall_route_id: spray_wall_route_id,
-  #     ascent_status: ascent_status,
-  #     released_at: released_at
-  #   }
-  # end
-
-  # def summary_to_json
-  #   detail_to_json
-  # end
-  #
-  # def detail_to_json
-  #   public_comment = nil
-  #   if ascent_comment
-  #     public_comment = {
-  #       id: ascent_comment.id,
-  #       body: ascent_comment.body
-  #     }
-  #   end
-  #   {
-  #     id: id,
-  #     ascent_status: ascent_status,
-  #     hardness_status: hardness_status,
-  #     spray_wall_route_id: spray_wall_route_id,
-  #     gym_grade_level: gym_grade_level,
-  #     note: note,
-  #     comment: comment,
-  #     ascent_comment: public_comment,
-  #     quantity: quantity,
-  #     max_grade_value: max_grade_value,
-  #     min_grade_value: min_grade_value,
-  #     max_grade_text: max_grade_text,
-  #     min_grade_text: min_grade_text,
-  #     released_at: released_at,
-  #     private_comment: private_comment,
-  #     sections_done: sections_done,
-  #     history: {
-  #       created_at: created_at,
-  #       updated_at: updated_at
-  #     },
-  #     user: user.summary_to_json(with_avatar: false)
-  #   }
-  # end
-
   def commentary_public!
     return if comment.blank?
     return if ascent_comment.present?
