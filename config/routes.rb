@@ -48,6 +48,10 @@ Rails.application.routes.draw do
         get :qr_coder, on: :collection
       end
 
+      resources :velo_grimpes, only: %i[] do
+        get :oblyk_get_id, on: :collection
+      end
+
       resources :organizations do
         get :api_access_token, on: :member
         put :refresh_api_access_token, on: :member
