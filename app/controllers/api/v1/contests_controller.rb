@@ -16,13 +16,13 @@ module Api
       def publics
         page = params.fetch(:page, 1)
         projection = params.fetch(:projection, "upcoming")
-        contests = Contest.includes(banner_attachment: :blob).where(draft: false, private: false)
+        contests = Contest.includes(:gym, banner_attachment: :blob).where(draft: false, private: false)
         contests = projection == "upcoming" ? contests.upcoming.order(start_date: :asc) : contests.past.order(start_date: :desc)
         contests = contests.page(page)
         serializer = serializer(
           ContestSerializer,
           contests,
-          { params: { include_attachments: { Contest: %i[banner] } } }
+          { include: %i[gym], params: { include_attachments: { Contest: %i[banner] } } }
         )
         render json: serializer, status: :ok
       end
