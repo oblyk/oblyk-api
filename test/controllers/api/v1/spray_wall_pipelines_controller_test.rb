@@ -104,6 +104,27 @@ module Api
         end
         assert_response :forbidden
       end
+
+      test "should not create pipeline with free plan" do
+        @gym.update_column(:plan, "free")
+        spray_wall = SprayWall.create!(gym: @gym, picture: { io: File.open(file_fixture("image.jpg")), filename: "image.jpg", content_type: "image/jpeg" })
+
+        assert_no_difference("SprayWallPipeline.count") do
+          post api_v1_gym_spray_wall_spray_wall_pipelines_url(gym_id: @gym.id, spray_wall_id: spray_wall.id),
+               params: { spray_wall_pipeline: { outline_holds_ai_service_id: outline_holds_ai_services(:roboflow_service).id } },
+               headers: @admin_headers,
+               as: :json
+        end
+        assert_response :forbidden
+        assert_equal "subscribed_plan_required", response.parsed_body["code_error"]
+      end
+
+      test "should still get pipelines with free plan" do
+        @gym.update_column(:plan, "free")
+        get pipelines_url, headers: @admin_headers
+
+        assert_response :success
+      end
     end
   end
 end

@@ -18,6 +18,7 @@ my_gym:
   longitude: 5
   gym_billing_account: account_1
   assigned_at: <%= Time.current %>
+  plan: full_package
   ascents_multiplier:
     bouldering:
       onsight: 1.2

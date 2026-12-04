@@ -37,6 +37,7 @@ class Gym < ApplicationRecord
 
   RANKING_TYPES = %w[division fixed_points point_by_grade].freeze
   PLAN_LIST = %w[free free_trial full_package].freeze
+  SUBSCRIBED_PLAN_LIST = %w[free_trial full_package].freeze
   GYM_TYPE_LIST = %w[club private].freeze
 
   has_one_attached :logo
@@ -331,6 +332,10 @@ class Gym < ApplicationRecord
     plan = active_subscription.in_free_trial? ? "free_trial" : "full_package" if active_subscription.present?
     self.plan = plan
     save
+  end
+
+  def subscribed_plan?
+    SUBSCRIBED_PLAN_LIST.include?(plan)
   end
 
   def levels

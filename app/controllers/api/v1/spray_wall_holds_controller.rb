@@ -10,6 +10,7 @@ module Api
       before_action :set_spray_wall
       before_action :set_spray_wall_hold, except: %i[index create]
       before_action -> { can? GymRole::MANAGE_OPENING }, except: %i[index show]
+      before_action :protected_by_subscribed_plan, except: %i[index show]
 
       def index
         render json: serializer(SprayWallHoldSerializer, @spray_wall.spray_wall_holds), status: :ok

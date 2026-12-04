@@ -21,4 +21,17 @@ module Gymable
 
     forbidden unless gym_team_user?
   end
+
+  def protected_by_subscribed_plan
+    return if @gym.subscribed_plan?
+
+    render json: {
+      error: "This feature requires a subscribed plan",
+      code_error: "subscribed_plan_required",
+      need: {
+        gym_name: @gym.name,
+        plans: Gym::SUBSCRIBED_PLAN_LIST
+      }
+    }, status: :forbidden
+  end
 end

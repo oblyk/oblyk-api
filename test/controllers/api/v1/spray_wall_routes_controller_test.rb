@@ -530,6 +530,24 @@ module Api
 
         assert_equal({ "Le petit bloc" => false, "Le gros bloc" => false, "Sans croix" => true }, can_be_destroy)
       end
+
+      # plan souscrit
+
+      test "should still create route and variant with free plan" do
+        @gym.update_column(:plan, "free")
+
+        assert_difference("SprayWallRoute.count", 2) do
+          post index_url,
+               params: { spray_wall_route: { name: "Bloc gratuit", spray_wall_route_holds_attributes: [ { spray_wall_hold_id: spray_wall_holds(:hold_one).id, hold_type: "start" } ] } },
+               headers: @other_headers, as: :json
+
+          assert_response :success
+
+          post index_url, params: { spray_wall_route: { name: "Variante gratuite", spray_wall_route_parent_id: @route_one.id } }, headers: @other_headers, as: :json
+
+          assert_response :success
+        end
+      end
     end
   end
 end

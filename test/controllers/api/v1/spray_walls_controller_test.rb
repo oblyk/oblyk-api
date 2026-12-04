@@ -260,6 +260,71 @@ module Api
         assert_response :no_content
         assert_not archived.reload.archived?
       end
+
+      # plan souscrit
+
+      test "should create spray wall with free trial plan" do
+        @gym.update_column(:plan, "free_trial")
+
+        assert_difference("SprayWall.count", 1) do
+          post api_v1_gym_spray_walls_url(gym_id: @gym.id), params: { spray_wall: { name: "Essai" } }, headers: @admin_headers, as: :json
+        end
+        assert_response :success
+      end
+
+      test "should not create spray wall with free plan" do
+        @gym.update_column(:plan, "free")
+
+        assert_no_difference("SprayWall.count") do
+          post api_v1_gym_spray_walls_url(gym_id: @gym.id), params: { spray_wall: { name: "Gratuit" } }, headers: @admin_headers, as: :json
+        end
+        assert_response :forbidden
+        assert_equal "subscribed_plan_required", response.parsed_body["code_error"]
+      end
+
+      test "should still add picture with free plan" do
+        @gym.update_column(:plan, "free")
+        spray_wall = spray_walls(:archived_spray_wall) # sans prise
+        post add_picture_api_v1_gym_spray_wall_url(gym_id: @gym.id, id: spray_wall.id),
+             params: { spray_wall: { picture: fixture_file_upload("test/fixtures/files/image.jpg", "image/jpeg") } },
+             headers: @admin_headers.except("Content-Type")
+
+        assert_response :no_content
+        assert_predicate spray_wall.reload.picture, :attached?
+      end
+
+      test "should still change picture with update with free plan" do
+        @gym.update_column(:plan, "free")
+        spray_wall = spray_walls(:archived_spray_wall)
+        patch api_v1_gym_spray_wall_url(gym_id: @gym.id, id: spray_wall.id),
+              params: { spray_wall: { picture: fixture_file_upload("test/fixtures/files/image.jpg", "image/jpeg") } },
+              headers: @admin_headers.except("Content-Type")
+
+        assert_response :success
+        assert_predicate spray_wall.reload.picture, :attached?
+      end
+
+      test "should still update, publish, unpublish, archive and unarchive spray wall with free plan" do
+        @gym.update_column(:plan, "free")
+
+        patch api_v1_gym_spray_wall_url(gym_id: @gym.id, id: @spray_wall.id), params: { spray_wall: { name: "Renommé" } }, headers: @admin_headers, as: :json
+
+        assert_response :success
+        assert_equal "Renommé", @spray_wall.reload.name
+
+        put unpublish_api_v1_gym_spray_wall_url(gym_id: @gym.id, id: @spray_wall.id), headers: @admin_headers
+
+        assert_response :no_content
+        put publish_api_v1_gym_spray_wall_url(gym_id: @gym.id, id: @spray_wall.id), headers: @admin_headers
+
+        assert_response :no_content
+        put archived_api_v1_gym_spray_wall_url(gym_id: @gym.id, id: @spray_wall.id), headers: @admin_headers
+
+        assert_response :no_content
+        put unarchived_api_v1_gym_spray_wall_url(gym_id: @gym.id, id: @spray_wall.id), headers: @admin_headers
+
+        assert_response :no_content
+      end
     end
   end
 end

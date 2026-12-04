@@ -11,6 +11,7 @@ module Api
       skip_before_action :protected_by_gym_administrator, only: %i[show index]
       before_action :set_spray_wall, except: %i[index create]
       before_action -> { can? GymRole::MANAGE_OPENING }, except: %i[index show]
+      before_action :protected_by_subscribed_plan, only: %i[create]
 
       def index
         spray_wall = @gym.spray_walls.includes(picture_attachment: :blob)

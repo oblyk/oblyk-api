@@ -10,6 +10,7 @@ module Api
       before_action :set_spray_wall
       before_action :set_spray_wall_pipeline, only: %i[show]
       before_action -> { can? GymRole::MANAGE_OPENING }
+      before_action :protected_by_subscribed_plan, only: %i[create]
 
       def index
         render json: serializer(

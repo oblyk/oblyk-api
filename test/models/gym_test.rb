@@ -103,4 +103,19 @@ class GymTest < ActiveSupport::TestCase
     assert_equal [ spray_walls(:my_spray_wall).id ], json_spray_walls.pluck(:id)
     assert_equal spray_walls(:my_spray_wall).app_path, json_spray_walls.first[:app_path]
   end
+
+  test "subscribed_plan? is true only for free trial and full package" do
+    gym = gyms(:my_gym)
+
+    assert_predicate gym, :subscribed_plan?
+    gym.plan = "free_trial"
+
+    assert_predicate gym, :subscribed_plan?
+    gym.plan = "free"
+
+    assert_not gym.subscribed_plan?
+    gym.plan = nil
+
+    assert_not gym.subscribed_plan?
+  end
 end

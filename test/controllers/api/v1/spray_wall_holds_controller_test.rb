@@ -172,6 +172,36 @@ module Api
 
         assert_response :not_found
       end
+
+      # plan souscrit
+
+      test "should not create, update or destroy hold with free plan" do
+        @gym.update_column(:plan, "free")
+        hold = unused_hold
+
+        assert_no_difference("SprayWallHold.count") do
+          post holds_url, params: { spray_wall_hold: { points: SQUARE } }, headers: @admin_headers, as: :json
+        end
+        assert_response :forbidden
+        assert_equal "subscribed_plan_required", response.parsed_body["code_error"]
+
+        patch hold_url(hold), params: { spray_wall_hold: { active: false } }, headers: @admin_headers, as: :json
+
+        assert_response :forbidden
+        assert hold.reload.active
+
+        assert_no_difference("SprayWallHold.count") do
+          delete hold_url(hold), headers: @admin_headers
+        end
+        assert_response :forbidden
+      end
+
+      test "should still get holds with free plan" do
+        @gym.update_column(:plan, "free")
+        get holds_url, headers: @public_headers
+
+        assert_response :success
+      end
     end
   end
 end
