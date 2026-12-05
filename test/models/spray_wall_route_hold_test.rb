@@ -20,7 +20,7 @@ class SprayWallRouteHoldTest < ActiveSupport::TestCase
   end
 
   test "accepts all hold types" do
-    %w[start middle foot top].each do |hold_type|
+    %w[start middle top].each do |hold_type|
       assert_predicate SprayWallRouteHold.new(spray_wall_route: @route, spray_wall_hold: @hold, hold_type: hold_type), :valid?
     end
   end
@@ -30,6 +30,45 @@ class SprayWallRouteHoldTest < ActiveSupport::TestCase
 
     assert_not route_hold.valid?
     assert_predicate route_hold.errors[:hold_type], :any?
+  end
+
+  test "foot is no longer a hold_type" do
+    route_hold = SprayWallRouteHold.new(spray_wall_route: @route, spray_wall_hold: @hold, hold_type: "foot")
+
+    assert_not route_hold.valid?
+    assert_predicate route_hold.errors[:hold_type], :any?
+  end
+
+  test "hold_usage defaults to hand_or_foot" do
+    route_hold = SprayWallRouteHold.new(spray_wall_route: @route, spray_wall_hold: @hold)
+
+    assert_predicate route_hold, :valid?
+    assert_equal "hand_or_foot", route_hold.hold_usage
+  end
+
+  test "defaults are restored on validation when nil is assigned" do
+    route_hold = SprayWallRouteHold.new(spray_wall_route: @route, spray_wall_hold: @hold, hold_type: nil, hold_usage: nil)
+
+    assert_predicate route_hold, :valid?
+    assert_equal "middle", route_hold.hold_type
+    assert_equal "hand_or_foot", route_hold.hold_usage
+  end
+
+  test "accepts all hold usages" do
+    %w[hand hand_or_foot foot].each do |hold_usage|
+      assert_predicate SprayWallRouteHold.new(spray_wall_route: @route, spray_wall_hold: @hold, hold_usage: hold_usage), :valid?
+    end
+  end
+
+  test "invalid with unknown hold_usage" do
+    route_hold = SprayWallRouteHold.new(spray_wall_route: @route, spray_wall_hold: @hold, hold_usage: "knee")
+
+    assert_not route_hold.valid?
+    assert_predicate route_hold.errors[:hold_usage], :any?
+  end
+
+  test "accepts a start hold used only as a foot" do
+    assert_predicate SprayWallRouteHold.new(spray_wall_route: @route, spray_wall_hold: @hold, hold_type: "start", hold_usage: "foot"), :valid?
   end
 
   test "hold is unique per route" do
@@ -54,7 +93,7 @@ class SprayWallRouteHoldTest < ActiveSupport::TestCase
   test "existing route hold stays valid when its hold is deactivated" do
     route_hold = spray_wall_route_holds(:route_one_start)
     route_hold.spray_wall_hold.update!(active: false)
-    route_hold.hold_type = "foot"
+    route_hold.hold_usage = "foot"
 
     assert_predicate route_hold, :valid?
     assert route_hold.save

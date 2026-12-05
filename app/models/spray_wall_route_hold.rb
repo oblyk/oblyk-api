@@ -6,7 +6,8 @@ class SprayWallRouteHold < ApplicationRecord
 
   before_validation :set_default
 
-  validates :hold_type, presence: true, inclusion: { in: %w[start middle foot top] }
+  validates :hold_type, presence: true, inclusion: { in: %w[start middle top] }
+  validates :hold_usage, presence: true, inclusion: { in: %w[hand hand_or_foot foot] }
   validates :spray_wall_hold_id, uniqueness: { scope: :spray_wall_route_id }
   validate :hold_in_route_spray_wall
   validate :hold_must_be_active, on: :create
@@ -29,5 +30,6 @@ class SprayWallRouteHold < ApplicationRecord
 
   def set_default
     self.hold_type ||= "middle"
+    self.hold_usage ||= "hand_or_foot"
   end
 end

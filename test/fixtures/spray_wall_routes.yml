@@ -7,7 +7,7 @@ route_one:
   level_index: 0
   level_length: 1
   level_color: "#ffff00"
-  foot_authorization: free_foot
+  authorize_little_foot_holds: true
   circus: false
   spray_wall_holds_count: 2
   ascents_count: 1

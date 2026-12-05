@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_110656) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1480,6 +1480,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.float "max_y", null: false
     t.float "confidence"
     t.boolean "active", default: true
+    t.boolean "hidden_hold", default: false
     t.string "source", default: "manual", null: false
     t.integer "spray_wall_route_holds_count", default: 0
     t.datetime "created_at", null: false
@@ -1505,6 +1506,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.bigint "spray_wall_route_id"
     t.bigint "spray_wall_hold_id"
     t.string "hold_type"
+    t.string "hold_usage"
     t.string "hold_rule"
     t.integer "number"
     t.index ["spray_wall_hold_id"], name: "index_spray_wall_route_holds_on_spray_wall_hold_id"
@@ -1526,7 +1528,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_02_082352) do
     t.integer "grade_value"
     t.integer "sub_level"
     t.integer "sub_level_max"
-    t.string "foot_authorization"
+    t.boolean "authorize_little_foot_holds", default: false
+    t.boolean "authorize_volume_foot_holds", default: false
     t.boolean "circus"
     t.integer "spray_wall_holds_count", default: 0
     t.integer "ascents_count", default: 0

@@ -6,6 +6,7 @@ class SprayWallRouteHoldSerializer < BaseSerializer
 
   attributes :id,
              :hold_type,
+             :hold_usage,
              :hold_rule,
              :number
 end

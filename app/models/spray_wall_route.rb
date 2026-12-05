@@ -21,7 +21,7 @@ class SprayWallRoute < ApplicationRecord
            class_name: "AscentSprayWallRoute",
            inverse_of: :spray_wall_route
 
-  LOCKED_VARIANT_ATTRIBUTES = %w[foot_authorization circus].freeze
+  LOCKED_VARIANT_ATTRIBUTES = %w[authorize_little_foot_holds authorize_volume_foot_holds circus].freeze
 
   validate :grade_validation
   validate :level_index_validation
@@ -29,7 +29,6 @@ class SprayWallRoute < ApplicationRecord
   validate :spray_wall_route_parent_validation
   validate :spray_wall_route_parent_unchanged, on: :update
   validate :identical_to_parent_validation
-  validates :foot_authorization, inclusion: { in: FootAuthorization::LIST }, allow_blank: true
 
   before_validation :set_grade_value
   before_validation :historize_level_information
@@ -100,9 +99,9 @@ class SprayWallRoute < ApplicationRecord
 
   def definition_signature
     holds = spray_wall_route_holds.reject(&:marked_for_destruction?).map do |route_hold|
-      [ route_hold.spray_wall_hold_id, route_hold.hold_type.presence, route_hold.hold_rule.presence, route_hold.number ]
+      [ route_hold.spray_wall_hold_id, route_hold.hold_type.presence, route_hold.hold_usage.presence, route_hold.hold_rule.presence, route_hold.number ]
     end
-    [ foot_authorization.presence, circus.present?, holds.sort_by(&:to_s) ]
+    [ authorize_little_foot_holds.present?, authorize_volume_foot_holds.present?, circus.present?, holds.sort_by(&:to_s) ]
   end
 
   private

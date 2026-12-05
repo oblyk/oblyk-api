@@ -13,6 +13,7 @@ class SprayWallRouteHoldSerializerTest < ActiveSupport::TestCase
 
     assert_equal @route_hold.id, attributes["id"]
     assert_equal "start", attributes["hold_type"]
+    assert_equal "hand", attributes["hold_usage"]
     assert_nil attributes["hold_rule"]
     assert_nil attributes["number"]
   end

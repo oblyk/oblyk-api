@@ -53,7 +53,7 @@ class LinkTest < ActiveSupport::TestCase
     assert_equal @link.name, json[:name]
     assert_equal @link.url, json[:url]
     assert_equal "A description", json[:description]
-    assert json.key?(:creator)
+    assert json.key?(:user)
     assert json.key?(:history)
   end
 end

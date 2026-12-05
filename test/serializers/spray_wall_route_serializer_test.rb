@@ -35,7 +35,8 @@ class SprayWallRouteSerializerTest < ActiveSupport::TestCase
     assert_equal 0, attributes["level_index"]
     assert_equal 1, attributes["level_length"]
     assert_equal "#ffff00", attributes["level_color"]
-    assert_equal "free_foot", attributes["foot_authorization"]
+    assert attributes["authorize_little_foot_holds"]
+    assert_not attributes["authorize_volume_foot_holds"]
     assert_nil attributes["grade_color"]
   end
 

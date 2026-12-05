@@ -197,9 +197,9 @@ module Api
                    name: "Nouveau bloc",
                    level_index: 0,
                    styles: %w[dynamic finger],
-                   foot_authorization: "no_foot",
+                   authorize_little_foot_holds: true,
                    spray_wall_route_holds_attributes: [
-                     { spray_wall_hold_id: spray_wall_holds(:hold_one).id, hold_type: "start" },
+                     { spray_wall_hold_id: spray_wall_holds(:hold_one).id, hold_type: "start", hold_usage: "foot" },
                      { spray_wall_hold_id: spray_wall_holds(:hold_two).id, hold_type: "top" }
                    ]
                  }
@@ -212,6 +212,22 @@ module Api
         assert_equal users(:other_user), route.user
         assert_equal "#ffff00", route.level_color
         assert_equal %w[dynamic finger], route.styles
+        assert route.authorize_little_foot_holds
+        assert_not route.authorize_volume_foot_holds
+
+        holds = route.spray_wall_route_holds.index_by(&:spray_wall_hold_id)
+
+        assert_equal %w[start foot], holds[spray_wall_holds(:hold_one).id].slice(:hold_type, :hold_usage).values
+        assert_equal %w[top hand_or_foot], holds[spray_wall_holds(:hold_two).id].slice(:hold_type, :hold_usage).values
+      end
+
+      test "should not create route with the former foot hold type" do
+        assert_no_difference("SprayWallRoute.count") do
+          post index_url,
+               params: { spray_wall_route: { spray_wall_route_holds_attributes: [ { spray_wall_hold_id: spray_wall_holds(:hold_one).id, hold_type: "foot" } ] } },
+               headers: @other_headers, as: :json
+        end
+        assert_response :unprocessable_content
       end
 
       test "should not create route with an inactive hold" do
@@ -268,13 +284,6 @@ module Api
         end
         assert_response :unprocessable_content
         assert_predicate response.parsed_body["error"]["level_index"], :present?
-      end
-
-      test "should not create route with invalid foot authorization" do
-        assert_no_difference("SprayWallRoute.count") do
-          post index_url, params: { spray_wall_route: { foot_authorization: "hand" } }, headers: @other_headers, as: :json
-        end
-        assert_response :unprocessable_content
       end
 
       test "should not create route without session" do

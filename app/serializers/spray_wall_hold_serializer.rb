@@ -13,6 +13,7 @@ class SprayWallHoldSerializer < BaseSerializer
              :max_x,
              :max_y,
              :active,
+             :hidden_hold,
              :source,
              :confidence,
              :spray_wall_route_holds_count

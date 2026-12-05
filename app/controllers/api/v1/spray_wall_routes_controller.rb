@@ -230,12 +230,13 @@ module Api
           :comment,
           :level_index,
           :grade_text,
-          :foot_authorization,
+          :authorize_little_foot_holds,
+          :authorize_volume_foot_holds,
           :sub_level,
           :circus,
           :spray_wall_route_parent_id,
           styles: [],
-          spray_wall_route_holds_attributes: %i[spray_wall_hold_id hold_type number]
+          spray_wall_route_holds_attributes: %i[spray_wall_hold_id hold_type hold_usage number]
         )
       end
 

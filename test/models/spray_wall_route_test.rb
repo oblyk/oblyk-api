@@ -59,27 +59,13 @@ class SprayWallRouteTest < ActiveSupport::TestCase
     assert_nil @route_one.grade_color
   end
 
-  # foot authorization
+  # foot holds authorizations
 
-  test "accepts all foot authorizations" do
-    FootAuthorization::LIST.each do |foot_authorization|
-      @route_one.foot_authorization = foot_authorization
+  test "foot holds authorizations default to false" do
+    route = SprayWallRoute.new
 
-      assert_predicate @route_one, :valid?, foot_authorization
-    end
-  end
-
-  test "foot_authorization can be blank" do
-    @route_one.foot_authorization = nil
-
-    assert_predicate @route_one, :valid?
-  end
-
-  test "invalid with unknown foot_authorization" do
-    @route_one.foot_authorization = "hand"
-
-    assert_not @route_one.valid?
-    assert_predicate @route_one.errors[:foot_authorization], :any?
+    assert_not route.authorize_little_foot_holds
+    assert_not route.authorize_volume_foot_holds
   end
 
   # level
@@ -169,7 +155,7 @@ class SprayWallRouteTest < ActiveSupport::TestCase
   end
 
   def holds_payload(route)
-    route.spray_wall_route_holds.map { |route_hold| { spray_wall_hold_id: route_hold.spray_wall_hold_id, hold_type: route_hold.hold_type } }
+    route.spray_wall_route_holds.map { |route_hold| { spray_wall_hold_id: route_hold.spray_wall_hold_id, hold_type: route_hold.hold_type, hold_usage: route_hold.hold_usage } }
   end
 
   test "can not add a hold to a route sent by other users" do
@@ -196,17 +182,24 @@ class SprayWallRouteTest < ActiveSupport::TestCase
     assert_includes route.errors[:base], "locked_by_other_users_ascents"
   end
 
-  test "can not change foot_authorization or circus of a route sent by other users" do
-    route = add_other_user_ascent(@route_one)
-    route.foot_authorization = "no_foot"
-
-    assert_not route.valid?
-
-    route = SprayWallRoute.find(@route_one.id)
-    route.circus = true
+  test "can not change a hold usage of a route sent by other users" do
+    route = add_other_user_ascent(@route_two)
+    route.spray_wall_route_holds_attributes = [ { spray_wall_hold_id: spray_wall_holds(:hold_three).id, hold_type: "middle", hold_usage: "foot" } ]
 
     assert_not route.valid?
     assert_includes route.errors[:base], "locked_by_other_users_ascents"
+  end
+
+  test "can not change foot holds authorizations or circus of a route sent by other users" do
+    add_other_user_ascent(@route_one)
+
+    { authorize_little_foot_holds: false, authorize_volume_foot_holds: true, circus: true }.each do |attribute, value|
+      route = SprayWallRoute.find(@route_one.id)
+      route.public_send("#{attribute}=", value)
+
+      assert_not route.valid?, attribute
+      assert_includes route.errors[:base], "locked_by_other_users_ascents"
+    end
   end
 
   test "can change details of a route sent by other users" do
@@ -233,7 +226,7 @@ class SprayWallRouteTest < ActiveSupport::TestCase
 
   test "own ascents do not lock the route definition" do
     route = SprayWallRoute.find(@route_one.id) # only normal_user own ascent
-    route.foot_authorization = "no_foot"
+    route.authorize_volume_foot_holds = true
     route.spray_wall_route_holds_attributes = holds_payload(route).first(1)
 
     assert_predicate route, :valid?
@@ -376,10 +369,10 @@ class SprayWallRouteTest < ActiveSupport::TestCase
 
   # identical variants
 
-  # Variant of route_two (hold_three middle, circus, no foot rule) with the same definition
+  # Variant of route_two (hold_three middle, circus, no foot holds authorized) with the same definition
   def identical_variant
     variant = new_variant(@route_two)
-    variant.assign_attributes(circus: @route_two.circus, foot_authorization: @route_two.foot_authorization)
+    variant.assign_attributes(circus: @route_two.circus)
     variant.spray_wall_route_holds_attributes = holds_payload(@route_two)
     variant
   end
@@ -413,9 +406,30 @@ class SprayWallRouteTest < ActiveSupport::TestCase
     assert_predicate variant, :valid?
   end
 
-  test "can create a variant with a different foot authorization or circus" do
+  test "can create a variant with a different hold usage" do
     variant = identical_variant
-    variant.foot_authorization = "no_foot"
+    variant.spray_wall_route_holds_attributes = [ { spray_wall_hold_id: spray_wall_holds(:hold_three).id, hold_type: "middle", hold_usage: "foot" } ]
+
+    assert_predicate variant, :valid?
+  end
+
+  test "a variant relying on hold defaults is identical to a parent with default holds" do
+    variant = new_variant(@route_two)
+    variant.assign_attributes(circus: @route_two.circus)
+    variant.spray_wall_route_holds_attributes = [ { spray_wall_hold_id: spray_wall_holds(:hold_three).id } ]
+
+    assert_not variant.valid?
+    assert_includes variant.errors[:base], "identical_to_parent"
+  end
+
+  test "can create a variant with different foot holds authorizations or circus" do
+    variant = identical_variant
+    variant.authorize_little_foot_holds = true
+
+    assert_predicate variant, :valid?
+
+    variant = identical_variant
+    variant.authorize_volume_foot_holds = true
 
     assert_predicate variant, :valid?
 
@@ -427,11 +441,11 @@ class SprayWallRouteTest < ActiveSupport::TestCase
 
   test "can not update a variant to make it identical to its parent" do
     variant = identical_variant
-    variant.foot_authorization = "no_foot"
+    variant.authorize_little_foot_holds = true
     variant.save!
 
     variant = SprayWallRoute.find(variant.id)
-    variant.foot_authorization = nil
+    variant.authorize_little_foot_holds = false
 
     assert_not variant.valid?
     assert_includes variant.errors[:base], "identical_to_parent"
@@ -439,7 +453,7 @@ class SprayWallRouteTest < ActiveSupport::TestCase
 
   test "can update details of a variant" do
     variant = identical_variant
-    variant.foot_authorization = "no_foot"
+    variant.authorize_little_foot_holds = true
     variant.save!
 
     variant = SprayWallRoute.find(variant.id)
@@ -478,13 +492,16 @@ class SprayWallRouteTest < ActiveSupport::TestCase
 
     @route_one.update!(
       spray_wall_route_holds_attributes: [
-        { spray_wall_hold_id: spray_wall_holds(:hold_one).id, hold_type: "foot" },
+        { spray_wall_hold_id: spray_wall_holds(:hold_one).id, hold_type: "middle", hold_usage: "foot" },
         { spray_wall_hold_id: spray_wall_holds(:hold_three).id, hold_type: "top" }
       ]
     )
 
     assert_equal [ spray_wall_holds(:hold_one).id, spray_wall_holds(:hold_three).id ].sort, hold_ids(@route_one)
-    assert_equal "foot", start_record.reload.hold_type, "existing record must be updated, not recreated"
+    start_record.reload
+
+    assert_equal "middle", start_record.hold_type, "existing record must be updated, not recreated"
+    assert_equal "foot", start_record.hold_usage
     assert_not SprayWallRouteHold.exists?(top_record_id)
   end
 
