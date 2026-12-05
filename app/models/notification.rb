@@ -48,7 +48,9 @@ class Notification < ApplicationRecord
   end
 
   def app_path
-    if %w[new_follower subscribe_accepted request_for_follow_up new_reply new_publication new_message new_spray_wall_route_variant].include? notification_type
+    if notification_type == "request_for_follow_up"
+      "/home/community/followers"
+    elsif %w[new_follower subscribe_accepted new_reply new_publication new_message new_spray_wall_route_variant].include? notification_type
       notifiable.app_path
     elsif notification_type == "new_like"
       notifiable.likeable.app_path

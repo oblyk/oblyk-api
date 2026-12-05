@@ -62,6 +62,18 @@ class NotificationTest < ActiveSupport::TestCase
     assert_equal conversation_messages(:message_1).app_path, notif.app_path
   end
 
+  test "app_path returns followers page for request_for_follow_up" do
+    notif = Notification.new(user: @user, notifiable: users(:super_admin_user), notification_type: "request_for_follow_up")
+
+    assert_equal "/home/community/followers", notif.app_path
+  end
+
+  test "app_path returns follower profile path for new_follower" do
+    notif = notifications(:new_follower_notif)
+
+    assert_equal users(:super_admin_user).app_path, notif.app_path
+  end
+
   test "summary_to_json and detail_to_json return expected structure" do
     json = @notification.detail_to_json
 
