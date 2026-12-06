@@ -58,7 +58,7 @@ module Api
 
       def spray_wall_hold_params
         hold_params = params.require(:spray_wall_hold)
-        permitted = hold_params.permit(:active).to_h
+        permitted = hold_params.permit(:active, :hidden_hold).to_h
         permitted[:points] = hold_params[:points] if hold_params.key?(:points)
         permitted
       end
