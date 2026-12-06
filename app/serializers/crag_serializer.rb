@@ -40,7 +40,10 @@ class CragSerializer < BaseSerializer
              :crag_routes_count,
              :follows_count,
              :ascents_count,
-             :ascent_users_count
+             :ascent_users_count,
+             :climbing_types,
+             :orientations,
+             :seasons
 
   attribute :approaches do |object|
     {

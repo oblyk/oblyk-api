@@ -9,6 +9,7 @@ class ChampionshipSerializer < BaseSerializer
   attributes :id,
              :name,
              :slug_name,
+             :app_path,
              :description,
              :gym_id,
              :combined_ranking_type,

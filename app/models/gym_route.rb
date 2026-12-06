@@ -51,6 +51,10 @@ class GymRoute < ApplicationRecord
     "/gyms/#{gym_id}/#{gym.slug_name}/spaces/#{gym_sector.gym_space.id}/#{gym_sector.gym_space.slug_name}?route=#{id}"
   end
 
+  def route_app_path
+    "/gyms/#{gym.id}/#{gym.slug_name}/spaces/#{gym_sector.gym_space.id}/#{gym_sector.gym_space.slug_name}/routes/#{id}"
+  end
+
   def calculated_point
     if points
       point = points
@@ -91,20 +95,22 @@ class GymRoute < ApplicationRecord
     end
   end
 
-  def tags
-    tags = []
-    sections.each do |section|
-      tags += section.try(:[], "tags") || []
-    end
-    tags
-  end
-
   def styles
     styles = []
     sections.each do |section|
       styles += section.try(:[], "styles") || []
     end
     styles
+  end
+
+  def has_styles
+    return false unless has_attribute?(:sections)
+
+    (sections || []).sum do |section|
+      next 0 unless section.is_a?(Hash)
+
+      Array(section["styles"]).size
+    end.positive?
   end
 
   def grade_system
@@ -182,6 +188,7 @@ class GymRoute < ApplicationRecord
         tag_colors: tag_colors,
         sections: sections,
         sections_count: sections_count,
+        has_styles: has_styles,
         points: points,
         points_to_s: points_to_s,
         grade_to_s: grade_to_s,
@@ -217,6 +224,7 @@ class GymRoute < ApplicationRecord
         hold_colors: hold_colors,
         tag_colors: tag_colors,
         sections: sections,
+        has_styles: has_styles,
         difficulty_appreciation: difficulty_appreciation,
         note: note,
         note_count: note_count,
@@ -245,6 +253,7 @@ class GymRoute < ApplicationRecord
         sub_level: sub_level,
         sub_level_max: sub_level_max,
         gym_space_app_path: gym_space_app_path,
+        route_app_path: route_app_path,
         gym_route_cover: {
           metadata: gym_route_cover&.picture&.metadata,
           original_file_path: gym_route_cover&.picture ? gym_route_cover.original_file_path : nil,
@@ -264,7 +273,8 @@ class GymRoute < ApplicationRecord
         gym_space: {
           id: gym_space.id,
           slug_name: gym_space.slug_name,
-          name: gym_space.name
+          name: gym_space.name,
+          app_path: gym_space.app_path
         },
         gym_sector: {
           id: gym_sector_id,

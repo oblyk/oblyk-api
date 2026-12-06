@@ -52,4 +52,15 @@ class CragRouteSerializerTest < ActiveSupport::TestCase
     assert_not_nil relationships["crag"]
     assert_equal @crag_route.crag_id, relationships["crag"]["data"]["id"].to_i
   end
+
+  test "It contains the difficulty_appreciation_status attribute" do
+    @crag_route.difficulty_appreciation = -0.4
+    attributes = JSON.parse(CragRouteSerializer.new(@crag_route, params: { current_user: @user }).serializable_hash.to_json)["data"]["attributes"]
+
+    assert_equal "pretty_soft", attributes["difficulty_appreciation_status"]
+  end
+
+  test "It contains the crag_app_path attribute" do
+    assert_equal @crag_route.crag_app_path, @serialization["data"]["attributes"]["crag_app_path"]
+  end
 end

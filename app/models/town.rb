@@ -110,13 +110,8 @@ class Town < ApplicationRecord
     nearest_crag = nil
     nearest_crag_dist = nil
 
-    around_crags = crags.select(
-      :id, :name, :slug_name, :sport_climbing, :bouldering, :multi_pitch, :trad_climbing, :aid_climbing, :deep_water,
-      :via_ferrata, :north, :north_east, :east, :south_east, :south, :south_west, :west, :north_west, :summer,
-      :autumn, :winter, :spring, :min_approach_time, :max_approach_time
-    ).includes(:crag_routes)
+    around_crags = Crag.geo_search(latitude, longitude, dist_around)
 
-    crag_with_levels = {}
     climbing_types = {
       sport_climbing: 0,
       bouldering: 0,
@@ -134,19 +129,11 @@ class Town < ApplicationRecord
       climbing_types[:aid_climbing] += 1 if crag.aid_climbing
       climbing_types[:deep_water] += 1 if crag.deep_water
       climbing_types[:via_ferrata] += 1 if crag.via_ferrata
-
-      crag_with_levels["crag-#{crag.id}"] ||= {
-        levels: {},
-        crag: crag_summary_to_json(crag)
-      }
-
-      crag.crag_routes.each do |crag_route|
-        next if crag_route.max_grade_value.zero?
-
-        crag_with_levels["crag-#{crag.id}"][:levels][crag_route.max_grade_value] ||= { count: 0 }
-        crag_with_levels["crag-#{crag.id}"][:levels][crag_route.max_grade_value][:count] += 1
-      end
     end
+
+    crag_statistic = ::Statistics::CragStatistic.new
+    crag_statistic.crags = around_crags
+    crag_with_levels = crag_statistic.crag_with_levels
 
     if around_crags.empty?
       first_nearest_crag = Crag.order(
@@ -212,36 +199,5 @@ class Town < ApplicationRecord
     town_json_object.json_object = detail_to_json dist
     town_json_object.version_date = historize_date
     town_json_object.save!
-  end
-
-  private
-
-  def crag_summary_to_json(crag)
-    {
-      id: crag.id,
-      name: crag.name,
-      slug_name: crag.slug_name,
-      sport_climbing: crag.sport_climbing,
-      bouldering: crag.bouldering,
-      multi_pitch: crag.multi_pitch,
-      trad_climbing: crag.trad_climbing,
-      aid_climbing: crag.aid_climbing,
-      deep_water: crag.deep_water,
-      via_ferrata: crag.via_ferrata,
-      north: crag.north,
-      north_east: crag.north_east,
-      east: crag.east,
-      south_east: crag.south_east,
-      south: crag.south,
-      south_west: crag.south_west,
-      west: crag.west,
-      north_west: crag.north_west,
-      summer: crag.summer,
-      autumn: crag.autumn,
-      winter: crag.winter,
-      spring: crag.spring,
-      min_approach_time: crag.min_approach_time,
-      max_approach_time: crag.max_approach_time
-    }
   end
 end

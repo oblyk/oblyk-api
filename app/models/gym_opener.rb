@@ -13,6 +13,10 @@ class GymOpener < ApplicationRecord
 
   validates :name, presence: true
 
+  def app_admin_path
+    "/gyms/#{gym_id}/#{gym.slug_name}/admins/openers/#{id}"
+  end
+
   def summary_to_json
     Rails.cache.fetch("#{cache_key_with_version}/summary_gym_opener", expires_in: 28.days) do
       data = {
@@ -22,6 +26,7 @@ class GymOpener < ApplicationRecord
         last_name: last_name,
         slug_name: slug_name,
         deactivated_at: deactivated_at,
+        app_admin_path: app_admin_path,
         gym: { id: gym_id }
       }
       data[:user] = user.summary_to_json(with_avatar: true) if user

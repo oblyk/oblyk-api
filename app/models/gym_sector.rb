@@ -25,12 +25,17 @@ class GymSector < ApplicationRecord
     "/gyms/#{gym_space.gym.id}/#{gym_space.gym.slug_name}/spaces/#{gym_space.id}/#{gym_space.slug_name}?sector=#{id}"
   end
 
+  def sector_app_path
+    "/gyms/#{gym_space.gym.id}/#{gym_space.gym.slug_name}/spaces/#{gym_space.id}/#{gym_space.slug_name}/sectors/#{id}"
+  end
+
   def summary_to_json
     Rails.cache.fetch("#{cache_key_with_version}/summary_gym_sector", expires_in: 28.days) do
       {
         id: id,
         name: name,
         app_path: app_path,
+        sector_app_path: sector_app_path,
         order: order,
         description: description,
         group_sector_name: group_sector_name,
@@ -58,7 +63,8 @@ class GymSector < ApplicationRecord
         },
         gym_space: {
           id: gym_space.id,
-          slug_name: gym_space.slug_name
+          slug_name: gym_space.slug_name,
+          app_path: gym_space.app_path
         }
       }
     end

@@ -56,4 +56,10 @@ class LinkTest < ActiveSupport::TestCase
     assert json.key?(:user)
     assert json.key?(:history)
   end
+
+  test "app_path points to the link page" do
+    assert_equal "/links/#{@link.id}", @link.app_path
+    assert_equal @link.app_path, @link.summary_to_json[:app_path]
+    assert_equal @link.app_path, @link.detail_to_json[:app_path]
+  end
 end

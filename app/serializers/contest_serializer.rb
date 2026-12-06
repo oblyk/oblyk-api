@@ -15,6 +15,7 @@ class ContestSerializer < BaseSerializer
              :slug_name,
              :app_path,
              :app_admin_path,
+             :rankers_app_path,
              :description,
              :gym_id,
              :start_date,

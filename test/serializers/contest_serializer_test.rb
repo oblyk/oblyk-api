@@ -67,4 +67,8 @@ class ContestSerializerTest < ActiveSupport::TestCase
     assert(serialization["included"].any? { |inc| inc["type"] == "contest_category" })
     assert(serialization["included"].any? { |inc| inc["type"] == "contest_stage" })
   end
+
+  test "It contains the rankers_app_path attribute" do
+    assert_equal @contest.rankers_app_path, @serialization["data"]["attributes"]["rankers_app_path"]
+  end
 end

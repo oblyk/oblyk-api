@@ -19,7 +19,8 @@ class GymSpaceGroup < ApplicationRecord
       gym: {
         id: gym.id,
         name: gym.name,
-        slug_name: gym.slug_name
+        slug_name: gym.slug_name,
+        app_path: gym.app_path
       }
     }
   end

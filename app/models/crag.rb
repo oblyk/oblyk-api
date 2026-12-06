@@ -102,6 +102,18 @@ class Crag < ApplicationRecord
     "#{name} (#{city})"
   end
 
+  def climbing_types
+    Climb::CRAG_LIST.select { |climbing_type| self[climbing_type] }
+  end
+
+  def seasons
+    Season::LIST.select { |season| self[season] }
+  end
+
+  def orientations
+    Orientation::LIST.select { |orientation| self[orientation] }
+  end
+
   def climbing_key
     key = ""
     key += sport_climbing ? "1" : "0"
@@ -176,6 +188,7 @@ class Crag < ApplicationRecord
         aid_climbing: aid_climbing,
         deep_water: deep_water,
         via_ferrata: via_ferrata,
+        climbing_types: climbing_types,
         north: north,
         north_east: north_east,
         east: east,
@@ -184,10 +197,12 @@ class Crag < ApplicationRecord
         south_west: south_west,
         west: west,
         north_west: north_west,
+        orientations: orientations,
         summer: summer,
         autumn: autumn,
         winter: winter,
         spring: spring,
+        seasons: seasons,
         latitude: latitude,
         longitude: longitude,
         elevation: elevation,
@@ -283,6 +298,7 @@ class Crag < ApplicationRecord
             aid_climbing: aid_climbing,
             deep_water: deep_water,
             via_ferrata: via_ferrata,
+            climbing_types: climbing_types,
             route_count: crag_routes_count,
             grade_min_value: min_grade_value,
             grade_max_value: max_grade_value,

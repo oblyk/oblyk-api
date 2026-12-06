@@ -50,6 +50,17 @@ class GymSpace < ApplicationRecord
     save
   end
 
+  def picture_attachment_object
+    case representation_type
+    when "3d"
+      attachment_object(three_d_picture)
+    when "2d_picture"
+      attachment_object(plan)
+    else
+      attachment_object(nil, "GymSpace_picture")
+    end
+  end
+
   def summary_to_json(with_figures: false)
     data = Rails.cache.fetch("#{cache_key_with_version}/summary_gym_space", expires_in: 28.days) do
       {
@@ -76,13 +87,15 @@ class GymSpace < ApplicationRecord
           avatar: representation_type == "3d" ? attachment_object(three_d_picture) : attachment_object(plan),
           banner: attachment_object(banner),
           plan: attachment_object(plan),
-          three_d_picture: attachment_object(three_d_picture)
+          three_d_picture: attachment_object(three_d_picture),
+          picture: picture_attachment_object
         },
         gym: {
           id: gym.id,
           name: gym.name,
           slug_name: gym.slug_name,
           app_path: gym.app_path,
+          admin_app_path: gym.admin_app_path,
           attachments: {
             banner: attachment_object(gym.banner),
             logo: attachment_object(gym.logo)

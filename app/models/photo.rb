@@ -62,6 +62,7 @@ class Photo < ApplicationRecord
       id: illustrable.id,
       name: illustrable.rich_name,
       slug_name: illustrable.slug_name,
+      app_path: illustrable.app_path,
       location: illustrable.location
     }
     if %w[CragSector CragRoute].include? illustrable_type
@@ -70,7 +71,8 @@ class Photo < ApplicationRecord
           crag: {
             id: illustrable.crag.id,
             name: illustrable.crag.name,
-            slug_name: illustrable.crag.slug_name
+            slug_name: illustrable.crag.slug_name,
+            app_path: illustrable.crag.app_path
           }
         }
     end

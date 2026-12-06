@@ -45,4 +45,12 @@ class GymSpaceGroupTest < ActiveSupport::TestCase
     assert_nil gym_space.gym_space_group_id
     assert_not GymSpaceGroup.exists?(@gym_space_group.id)
   end
+
+  test "summary_to_json exposes the gym app_path" do
+    gym = @gym_space_group.gym
+    gym.set_app_paths
+    gym.save!
+
+    assert_equal "/gyms/#{gym.id}/#{gym.slug_name}", @gym_space_group.reload.summary_to_json[:gym][:app_path]
+  end
 end

@@ -41,4 +41,13 @@ class GymSpaceSerializerTest < ActiveSupport::TestCase
     assert_not_nil attributes["figures"]
     assert_kind_of Integer, attributes["figures"]["routes_count"]
   end
+
+  test "It includes the picture attachment when requested" do
+    @gym_space.representation_type = "2d_picture"
+    @gym_space.plan.attach(io: Rails.root.join("test/fixtures/files/image.jpg").open, filename: "image.jpg", content_type: "image/jpeg")
+    serializer = GymSpaceSerializer.new(@gym_space, params: { include_attachments: { GymSpace: [ :picture ] } })
+    attachments = JSON.parse(serializer.serializable_hash.to_json)["data"]["attributes"]["attachments"]
+
+    assert_equal @gym_space.picture_attachment_object.as_json, attachments["picture"]
+  end
 end

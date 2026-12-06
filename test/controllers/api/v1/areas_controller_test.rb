@@ -42,6 +42,15 @@ module Api
         get crags_figures_api_v1_area_url(@area), headers: @api_headers, as: :json
 
         assert_response :success
+        crag = response.parsed_body["crag_with_levels"]["crag-#{@crag.id}"]
+
+        assert_equal @crag.id, crag["crag"]["id"]
+        assert_equal @crag.app_path, crag["crag"]["app_path"]
+        assert_equal @crag.climbing_types, crag["crag"]["climbing_types"]
+        assert_equal @crag.seasons, crag["crag"]["seasons"]
+        assert_equal @crag.orientations, crag["crag"]["orientations"]
+        assert_operator crag["levels"].size, :>, 0
+        assert response.parsed_body["route_figures"]["grade"]["max"]["crag_route"].key?("app_path")
       end
 
       test "should get guide book papers" do

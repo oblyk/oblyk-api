@@ -34,6 +34,13 @@ class ChampionshipSerializerTest < ActiveSupport::TestCase
     end
   end
 
+  test "It contains the app_path attribute" do
+    attributes = @serialization["data"]["attributes"]
+
+    assert_equal @championship.app_path, attributes["app_path"]
+    assert attributes["app_path"].end_with?("/championships/#{@championship.id}/#{@championship.slug_name}")
+  end
+
   test "It contains the contests_count attribute" do
     attributes = @serialization["data"]["attributes"]
 

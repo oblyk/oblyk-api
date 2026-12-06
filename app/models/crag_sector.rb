@@ -50,6 +50,10 @@ class CragSector < ApplicationRecord
     "/crag-sectors/#{id}/#{slug_name}"
   end
 
+  def crag_app_path
+    "/crags/#{crag_id}/#{crag.slug_name}/sectors/#{id}/#{slug_name}"
+  end
+
   def rich_name
     name
   end
@@ -84,6 +88,10 @@ class CragSector < ApplicationRecord
     save
   end
 
+  def orientations
+    Orientation::LIST.select { |orientation| self[orientation] }
+  end
+
   def summary_to_json(with_crag: true)
     Rails.cache.fetch("#{cache_key_with_version}/summary_crag_sector#{'_without_crag' unless with_crag}", expires_in: 28.days) do
       json = {
@@ -91,6 +99,7 @@ class CragSector < ApplicationRecord
         crag_id: crag_id,
         name: name,
         app_path: app_path,
+        crag_app_path: crag_app_path,
         slug_name: slug_name,
         description: description,
         rain: rain,
@@ -106,6 +115,7 @@ class CragSector < ApplicationRecord
         south_west: south_west,
         west: west,
         north_west: north_west,
+        orientations: orientations,
         ascents_count: ascents_count,
         ascent_users_count: ascent_users_count,
         routes_figures: {

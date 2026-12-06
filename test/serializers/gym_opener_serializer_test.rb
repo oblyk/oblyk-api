@@ -29,4 +29,8 @@ class GymOpenerSerializerTest < ActiveSupport::TestCase
     assert_equal @gym_opener.gym_id, relationships["gym"]["data"]["id"].to_i
     assert_equal @gym_opener.user_id, relationships["user"]["data"]["id"].to_i
   end
+
+  test "It contains the app_admin_path attribute" do
+    assert_equal @gym_opener.app_admin_path, @serialization["data"]["attributes"]["app_admin_path"]
+  end
 end

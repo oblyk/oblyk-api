@@ -10,7 +10,8 @@ class GymOpenerSerializer < BaseSerializer
              :last_name,
              :slug_name,
              :deactivated_at,
-             :gym_id
+             :gym_id,
+             :app_admin_path
 
   attribute :history do |object|
     {

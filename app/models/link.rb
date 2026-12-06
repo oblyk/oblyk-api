@@ -10,6 +10,10 @@ class Link < ApplicationRecord
   validates :name, :url, presence: true
   validates :linkable_type, inclusion: { in: %w[Crag CragSector CragRoute GuideBookPaper Area].freeze }
 
+  def app_path
+    "/links/#{id}"
+  end
+
   def summary_to_json
     detail_to_json
   end
@@ -18,6 +22,7 @@ class Link < ApplicationRecord
     {
       id: id,
       name: name,
+      app_path: app_path,
       url: url,
       description: description,
       user: user&.summary_to_json(with_avatar: false),

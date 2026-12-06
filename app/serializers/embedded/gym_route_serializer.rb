@@ -18,6 +18,7 @@ module Embedded
                :hold_colors,
                :tag_colors,
                :sections,
+               :has_styles,
                :difficulty_appreciation,
                :note,
                :note_count,

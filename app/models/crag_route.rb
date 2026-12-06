@@ -71,6 +71,10 @@ class CragRoute < ApplicationRecord
     "/crag-routes/#{id}/#{slug_name}"
   end
 
+  def crag_app_path
+    "/crags/#{crag_id}/#{crag.slug_name}/routes/#{id}/#{slug_name}"
+  end
+
   def rich_name
     "#{grade_to_s} - #{name}"
   end
@@ -175,6 +179,22 @@ class CragRoute < ApplicationRecord
     crag_sector&.longitude || crag.longitude
   end
 
+  def difficulty_appreciation_status
+    return nil if difficulty_appreciation.nil?
+
+    if difficulty_appreciation >= 0.6
+      "hard"
+    elsif difficulty_appreciation >= 0.2
+      "pretty_hard"
+    elsif difficulty_appreciation >= -0.2
+      "just"
+    elsif difficulty_appreciation >= -0.6
+      "pretty_soft"
+    else
+      "soft"
+    end
+  end
+
   def summary_to_json(with_crag_in_sector: true)
     Rails.cache.fetch("#{cache_key_with_version}/summary_crag_route#{'_without_crag_in_sector' if with_crag_in_sector}", expires_in: 28.days) do
       {
@@ -182,6 +202,7 @@ class CragRoute < ApplicationRecord
         name: name,
         slug_name: slug_name,
         app_path: app_path,
+        crag_app_path: crag_app_path,
         height: height,
         open_year: open_year,
         opener: opener,
@@ -197,6 +218,7 @@ class CragRoute < ApplicationRecord
         comments_count: comments_count,
         votes: votes,
         difficulty_appreciation: difficulty_appreciation,
+        difficulty_appreciation_status: difficulty_appreciation_status,
         grade_to_s: grade_to_s,
         grade_gap: {
           max_grade_value: max_grade_value,

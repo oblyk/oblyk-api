@@ -19,6 +19,23 @@ module Api
         assert_equal @user.id, json_response["id"]
       end
 
+      test "should get suggested friends with their app_path" do
+        other_user = users(:super_admin_user)
+        Ascent.delete_all
+        Follow.delete_all
+        route = crag_routes(:route_one)
+        Ascent.create!(user: @user, crag_route: route, released_at: Date.current, ascent_status: "sent")
+        Ascent.create!(user: other_user, crag_route: route, released_at: Date.current, ascent_status: "sent")
+
+        get "/api/v1/current_users/suggested_friends", params: { per_page: 10 }, headers: @user_headers
+
+        assert_response :success
+        suggestion = response.parsed_body.find { |friend| friend["id"] == other_user.id }
+
+        assert_not_nil suggestion
+        assert_equal other_user.app_path, suggestion["app_path"]
+      end
+
       test "should get favorite crags" do
         get favorite_crags_api_v1_current_users_url, headers: @user_headers
 

@@ -8,6 +8,7 @@ class CragRouteSerializer < BaseSerializer
              :name,
              :slug_name,
              :app_path,
+             :crag_app_path,
              :height,
              :open_year,
              :opener,
@@ -23,6 +24,7 @@ class CragRouteSerializer < BaseSerializer
              :comments_count,
              :votes,
              :difficulty_appreciation,
+             :difficulty_appreciation_status,
              :crag_id,
              :crag_sector_id
 

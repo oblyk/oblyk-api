@@ -33,4 +33,12 @@ class GymOpenerTest < ActiveSupport::TestCase
     assert_nil json[:email]
     assert_not_nil json[:history][:created_at]
   end
+
+  test "app_admin_path points to the opener admin page" do
+    gym = @opener.gym
+
+    assert_equal "/gyms/#{gym.id}/#{gym.slug_name}/admins/openers/#{@opener.id}", @opener.app_admin_path
+    assert_equal @opener.app_admin_path, @opener.summary_to_json[:app_admin_path]
+    assert_equal @opener.app_admin_path, @opener.detail_to_json[:app_admin_path]
+  end
 end

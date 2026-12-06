@@ -101,6 +101,7 @@ module RouteFigurable
       id: crag_route.id,
       name: crag_route.name,
       slug_name: crag_route.slug_name,
+      app_path: crag_route.app_path,
       sections_count: crag_route.sections_count,
       grade_gap: {
         max_grade_value: crag_route.max_grade_value,
@@ -111,7 +112,8 @@ module RouteFigurable
       crag: {
         id: crag_route.crag_id,
         name: crag_route[:crag_name],
-        slug_name: crag_route[:crag_slug_name]
+        slug_name: crag_route[:crag_slug_name],
+        app_path: "/crags/#{crag_route.crag_id}/#{crag_route[:crag_slug_name]}"
       }
     }
   end

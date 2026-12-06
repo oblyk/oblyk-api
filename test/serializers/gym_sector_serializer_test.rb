@@ -34,4 +34,8 @@ class GymSectorSerializerTest < ActiveSupport::TestCase
     assert_equal @gym_sector.gym_space_id, relationships["gym_space"]["data"]["id"].to_i
     assert_equal @gym_sector.gym_id, relationships["gym"]["data"]["id"].to_i
   end
+
+  test "It contains the sector_app_path attribute" do
+    assert_equal @gym_sector.sector_app_path, @serialization["data"]["attributes"]["sector_app_path"]
+  end
 end

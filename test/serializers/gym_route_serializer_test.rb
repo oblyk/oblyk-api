@@ -45,4 +45,15 @@ class GymRouteSerializerTest < ActiveSupport::TestCase
     assert_equal @gym_route.gym_space_id, relationships["gym_space"]["data"]["id"].to_i
     assert_equal @gym_route.gym_sector_id, relationships["gym_sector"]["data"]["id"].to_i
   end
+
+  test "It contains the has_styles attribute" do
+    @gym_route.sections = [ { "grade" => "6a", "styles" => [ "dyno" ] } ]
+    attributes = JSON.parse(GymRouteSerializer.new(@gym_route).serializable_hash.to_json)["data"]["attributes"]
+
+    assert attributes["has_styles"]
+  end
+
+  test "It contains the route_app_path attribute" do
+    assert_equal @gym_route.route_app_path, @serialization["data"]["attributes"]["route_app_path"]
+  end
 end

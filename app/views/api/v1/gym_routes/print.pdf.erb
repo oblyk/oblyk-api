@@ -177,11 +177,6 @@
               <td class="name-and-information-col">
                 <div class="name-box">
                   <b><%= route.name %></b>
-                  <% if route.tags.count.positive? %>
-                    <small class="grey-text">
-                      <%= route.tags.map { |tag| "##{t("tags.#{tag}").downcase}" }.join(' ') %>
-                    </small>
-                  <% end %>
                 </div>
 
                 <div class="information-box">

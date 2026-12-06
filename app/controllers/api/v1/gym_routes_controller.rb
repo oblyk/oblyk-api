@@ -56,7 +56,7 @@ module Api
           routes = routes.order("opened_at #{direction}") if order_by == "opened_at"
           routes = routes.order("max_grade_value #{direction}") if order_by == "grade"
           routes = routes.order("level_index #{direction}") if order_by == "level"
-          routes = routes.includes(:sector).order("sectors.name #{direction}") if order_by == "sector"
+          routes = routes.joins(:gym_sector).order("gym_sectors.name #{direction}") if order_by == "sector"
 
           # group by
           case group_by
@@ -91,7 +91,7 @@ module Api
         routes = if @gym_space.present?
                    @gym_space.gym_routes
                  elsif route_ids.present?
-                   @gym.gym_routes.where(ids: route_ids)
+                   @gym.gym_routes.where(id: route_ids)
                  else
                    @gym.gym_routes.joins(gym_sector: :gym_space).where(gym_spaces: { draft: false, archived_at: nil })
                  end

@@ -124,4 +124,32 @@ class CragSectorTest < ActiveSupport::TestCase
     assert_equal [ 46.0, 6.0 ].map(&:to_s), route.location if route.location.first.is_a?(String)
     assert_equal [ 46.0, 6.0 ], route.location if route.location.first.is_a?(Numeric)
   end
+
+  test "orientations lists true orientations in front display order" do
+    sector = CragSector.new(west: true, north_east: true, south_west: false)
+
+    assert_equal %w[north_east west], sector.orientations
+    assert_empty CragSector.new.orientations
+  end
+
+  test "summary_to_json exposes orientations along original booleans" do
+    json = @sector.summary_to_json
+
+    assert_equal @sector.orientations, json[:orientations]
+    assert json.key?(:north)
+    assert_equal @sector.orientations, @sector.summary_to_json(with_crag: false)[:orientations]
+  end
+
+  test "crag_app_path points to the sector inside its crag page" do
+    @sector.slug_name = "mon-secteur"
+    @sector.crag.slug_name = "ma-falaise"
+
+    assert_equal "/crags/#{@sector.crag_id}/ma-falaise/sectors/#{@sector.id}/mon-secteur", @sector.crag_app_path
+    assert_equal "/crag-sectors/#{@sector.id}/mon-secteur", @sector.app_path
+  end
+
+  test "summary_to_json exposes crag_app_path" do
+    assert_equal @sector.crag_app_path, @sector.summary_to_json[:crag_app_path]
+    assert_equal @sector.crag_app_path, @sector.summary_to_json(with_crag: false)[:crag_app_path]
+  end
 end

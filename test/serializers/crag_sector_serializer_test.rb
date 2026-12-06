@@ -15,4 +15,8 @@ class CragSectorSerializerTest < ActiveSupport::TestCase
     assert_equal @crag_sector.id, attributes["id"]
     assert_equal @crag_sector.name, attributes["name"]
   end
+
+  test "It contains the crag_app_path attribute" do
+    assert_equal @crag_sector.crag_app_path, @serialization["data"]["attributes"]["crag_app_path"]
+  end
 end

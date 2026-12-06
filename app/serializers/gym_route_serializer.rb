@@ -19,6 +19,7 @@ class GymRouteSerializer < BaseSerializer
              :hold_colors,
              :tag_colors,
              :sections,
+             :has_styles,
              :difficulty_appreciation,
              :note,
              :note_count,
@@ -39,7 +40,8 @@ class GymRouteSerializer < BaseSerializer
              :videos_count,
              :sub_level,
              :sub_level_max,
-             :gym_space_app_path
+             :gym_space_app_path,
+             :route_app_path
 
   attribute :dismounted, &:dismounted?
   attribute :points_to_s, &:points_to_s

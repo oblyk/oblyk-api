@@ -71,4 +71,19 @@ class TownTest < ActiveSupport::TestCase
     assert_not_nil town_json
     assert_equal beaufort.default_dist, town_json.dist
   end
+
+  test "detail_to_json exposes crags with levels through CragSerializer" do
+    crag = crags(:rocher_des_aures)
+    # Beaufort est à une trentaine de kilomètres du Rocher des Aures
+    json = towns(:beaufort).detail_to_json(50)
+    crag_data = json[:crags][:crag_with_levels]["crag-#{crag.id}"]
+
+    assert_not_nil crag_data, "Le Rocher des Aures doit être dans le rayon de la ville"
+    assert_equal crag.id, crag_data[:crag][:id]
+    assert_equal crag.app_path, crag_data[:crag][:app_path]
+    assert_equal crag.climbing_types, crag_data[:crag][:climbing_types]
+    assert_equal crag.seasons, crag_data[:crag][:seasons]
+    assert_equal crag.orientations, crag_data[:crag][:orientations]
+    assert_operator crag_data[:levels].size, :>, 0
+  end
 end

@@ -33,6 +33,20 @@ class ChampionshipTest < ActiveSupport::TestCase
     assert_operator @championship.championship_categories.count, :>=, 1
   end
 
+  test "app_path ends with the championship slug" do
+    gym = @championship.gym
+    expected_path = "/gyms/#{gym.id}/#{gym.slug_name}/championships/#{@championship.id}/championship-1"
+
+    assert_equal expected_path, @championship.app_path
+    assert_equal expected_path, @championship.summary_to_json[:app_path]
+  end
+
+  test "app_admin_path is unchanged" do
+    gym = @championship.gym
+
+    assert_equal "/gyms/#{gym.id}/#{gym.slug_name}/admins/championships/#{@championship.id}", @championship.app_admin_path
+  end
+
   test "summary_to_json returns expected structure" do
     json = @championship.summary_to_json
 

@@ -271,6 +271,20 @@ module Api
         assert json_response["gym"].key?("archived_gym_spaces")
       end
 
+      test "should expose the gym app_path of each space group in tree structures" do
+        @gym.set_app_paths
+        @gym.save!
+        get tree_structures_api_v1_gym_url(@gym.id), headers: @super_admin_headers
+
+        assert_response :success
+        space_groups = response.parsed_body["gym"]["gym_space_groups"]
+
+        assert_operator space_groups.size, :>, 0
+        space_groups.each do |space_group|
+          assert_equal "/gyms/#{@gym.id}/#{@gym.slug_name}", space_group["gym"]["app_path"]
+        end
+      end
+
       test "should get tree structures with archived and unarchived spaces" do
         unarchived_space = gym_spaces(:my_gym_boulder_space)
         unarchived_space.update!(archived_at: nil, gym_space_group_id: nil)
@@ -365,6 +379,10 @@ module Api
         assert(json_response["spaces"].any? { |s| s["id"] == space.id })
 
         assert_predicate json_response["assets"].length, :positive?
+
+        space_json = json_response["spaces"].find { |s| s["id"] == space.id }
+
+        assert_equal space.app_path, space_json["app_path"]
       end
 
       test "should get stripe customer portal" do

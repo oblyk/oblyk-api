@@ -171,4 +171,19 @@ class ContestTest < ActiveSupport::TestCase
     end
     assert_equal ContestCategory::OBLIGATION_LIST.size - 1, contest.contest_categories.size
   end
+
+  test "rankers_app_path points to the rankers page" do
+    @contest.slug_name = "mon-contest"
+    @contest.team_contest = false
+
+    assert_equal "/gyms/#{@contest.gym.id}/#{@contest.gym.slug_name}/contests/rankers/#{@contest.id}/mon-contest", @contest.rankers_app_path
+  end
+
+  test "rankers_app_path adds by_team only for team contests" do
+    @contest.slug_name = "mon-contest"
+    @contest.team_contest = true
+
+    assert @contest.rankers_app_path.end_with?("/contests/rankers/#{@contest.id}/mon-contest?by_team=true")
+    assert_equal contests(:contest_ongoing).rankers_app_path, contests(:contest_ongoing).summary_to_json[:rankers_app_path]
+  end
 end

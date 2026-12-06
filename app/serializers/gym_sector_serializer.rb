@@ -7,6 +7,7 @@ class GymSectorSerializer < BaseSerializer
   attributes :id,
              :name,
              :app_path,
+             :sector_app_path,
              :order,
              :description,
              :group_sector_name,

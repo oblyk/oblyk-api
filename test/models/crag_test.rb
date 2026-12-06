@@ -228,4 +228,72 @@ class CragTest < ActiveSupport::TestCase
     assert @crag.sport_climbing
     assert @crag.bouldering
   end
+
+  test "climbing_types lists true climbing types in front display order" do
+    crag = Crag.new(via_ferrata: true, bouldering: true, sport_climbing: true, deep_water: false, multi_pitch: nil)
+
+    assert_equal %w[sport_climbing bouldering via_ferrata], crag.climbing_types
+
+    %i[sport_climbing bouldering multi_pitch trad_climbing aid_climbing deep_water via_ferrata].each { |attr| crag[attr] = true }
+
+    assert_equal %w[sport_climbing bouldering multi_pitch trad_climbing aid_climbing deep_water via_ferrata], crag.climbing_types
+    assert_empty Crag.new.climbing_types
+  end
+
+  test "seasons lists true seasons in front display order" do
+    crag = Crag.new(spring: true, summer: true, winter: false, autumn: nil)
+
+    assert_equal %w[summer spring], crag.seasons
+
+    crag.assign_attributes(autumn: true, winter: true)
+
+    assert_equal %w[summer autumn winter spring], crag.seasons
+    assert_empty Crag.new.seasons
+  end
+
+  test "orientations lists true orientations in front display order" do
+    crag = Crag.new(north_west: true, north: true, south: true, east: false)
+
+    assert_equal %w[north south north_west], crag.orientations
+
+    Orientation::LIST.each { |orientation| crag[orientation] = true }
+
+    assert_equal %w[north north_east east south_east south south_west west north_west], crag.orientations
+    assert_empty Crag.new.orientations
+  end
+
+  test "summary_to_json exposes computed lists along original booleans" do
+    json = @crag.summary_to_json
+
+    assert_equal @crag.climbing_types, json[:climbing_types]
+    assert_equal @crag.seasons, json[:seasons]
+    assert_equal @crag.orientations, json[:orientations]
+    # Les booléens d'origine restent exposés (le front les renvoie dans ses formulaires)
+    assert(%i[sport_climbing summer north].all? { |key| json.key?(key) })
+  end
+
+  test "detail_to_json exposes computed lists" do
+    json = @crag.detail_to_json
+
+    assert_equal @crag.climbing_types, json[:climbing_types]
+    assert_equal @crag.seasons, json[:seasons]
+    assert_equal @crag.orientations, json[:orientations]
+  end
+
+  test "to_geo_json exposes climbing_types only when not minimalistic" do
+    assert_equal @crag.climbing_types, @crag.to_geo_json[:properties][:climbing_types]
+    assert_not @crag.to_geo_json(minimalistic: true)[:properties].key?(:climbing_types)
+  end
+
+  test "route_figures exposes app_path of min and max routes and their crag" do
+    figures = @crag.route_figures
+
+    %i[min max].each do |bound|
+      crag_route_json = figures[:grade][bound][:crag_route]
+      crag_route = CragRoute.find(crag_route_json[:id])
+
+      assert_equal crag_route.app_path, crag_route_json[:app_path]
+      assert_equal @crag.app_path, crag_route_json[:crag][:app_path]
+    end
+  end
 end

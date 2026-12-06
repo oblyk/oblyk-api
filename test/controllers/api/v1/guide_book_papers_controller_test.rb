@@ -35,6 +35,12 @@ module Api
         get crags_figures_api_v1_guide_book_paper_url(@guide_book_paper), headers: @user_headers
 
         assert_response :success
+        crag = crags(:rocher_des_aures)
+        crag_data = response.parsed_body["crag_with_levels"]["crag-#{crag.id}"]
+
+        assert_equal crag.id, crag_data["crag"]["id"]
+        assert_equal crag.app_path, crag_data["crag"]["app_path"]
+        assert_equal crag.climbing_types, crag_data["crag"]["climbing_types"]
       end
 
       test "should show guide_book_paper" do

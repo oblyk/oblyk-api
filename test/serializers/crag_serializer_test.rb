@@ -94,4 +94,13 @@ class CragSerializerTest < ActiveSupport::TestCase
     assert cover.key?(:attachment_type)
     assert cover.key?(:variant_path)
   end
+
+  test "It contains the computed climbing_types, orientations and seasons" do
+    attributes = @serialization["data"]["attributes"]
+
+    assert_equal @crag.climbing_types, attributes["climbing_types"]
+    assert_equal @crag.orientations, attributes["orientations"]
+    assert_equal @crag.seasons, attributes["seasons"]
+    assert_equal @crag.sport_climbing, attributes["sport_climbing"]
+  end
 end

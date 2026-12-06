@@ -52,6 +52,42 @@ module Api
         assert json["sectors"][0].key?("routes")
       end
 
+      test "should get index ordered by sector name" do
+        # Secteur dont le nom passe avant « Secteur 1 » dans l'ordre alphabétique
+        first_sector = GymSector.create!(name: "Aaa secteur", gym_space: @gym_space, order: 2, height: 4, climbing_type: "bouldering")
+        first_route = GymRoute.create!(name: "Voie Aaa", gym_sector: first_sector, climbing_type: "bouldering", opened_at: Date.current, sections: [ { grade: "6a" } ])
+
+        get api_v1_gym_gym_routes_url(gym_id: @gym.id), params: { order_by: "sector", direction: "asc" }, headers: @headers
+
+        assert_response :success
+        sector_names = response.parsed_body.pluck("gym_sector_name")
+
+        assert_equal sector_names.sort, sector_names
+        assert_equal first_route.id, response.parsed_body.first["id"]
+
+        get api_v1_gym_gym_routes_url(gym_id: @gym.id), params: { order_by: "sector", direction: "desc" }, headers: @headers
+
+        assert_response :success
+        sector_names = response.parsed_body.pluck("gym_sector_name")
+
+        assert_equal sector_names.sort.reverse, sector_names
+        assert_equal first_route.id, response.parsed_body.last["id"]
+      end
+
+      test "should get index ordered by sector for every route scope" do
+        [
+          api_v1_gym_gym_space_gym_sector_gym_routes_url(gym_id: @gym.id, gym_space_id: @gym_space.id, gym_sector_id: @gym_sector.id),
+          api_v1_gym_gym_space_gym_routes_url(gym_id: @gym.id, gym_space_id: @gym_space.id),
+          api_v1_gym_gym_routes_url(gym_id: @gym.id, route_ids: [ @gym_route.id ]),
+          api_v1_gym_gym_routes_url(gym_id: @gym.id)
+        ].each do |url|
+          get url, params: { order_by: "sector" }, headers: @headers
+
+          assert_response :success, "order_by=sector on #{url}"
+          assert(response.parsed_body.any? { |route| route["id"] == @gym_route.id }, "order_by=sector on #{url}")
+        end
+      end
+
       test "should get index with group_by opened_at" do
         get api_v1_gym_gym_routes_url(gym_id: @gym.id), params: { group_by: "opened_at" }, headers: @headers
 
@@ -194,6 +230,15 @@ module Api
         get paginated_api_v1_gym_gym_space_gym_routes_url(gym_id: @gym.id, gym_space_id: @gym_space.id), headers: @headers
 
         assert_response :success
+      end
+
+      test "should get paginated with route_ids" do
+        get paginated_api_v1_gym_gym_routes_url(gym_id: @gym.id), params: { route_ids: [ @gym_route.id ] }, headers: @headers
+
+        assert_response :success
+        json = response.parsed_body
+
+        assert_equal [ @gym_route.id ], json.pluck("id")
       end
 
       test "should get paginated with filters" do

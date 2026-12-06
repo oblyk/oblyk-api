@@ -101,7 +101,8 @@ module Api
             GuideBookPaper: %i[avatar],
             Article: %i[avatar],
             Contest: %i[banner],
-            Photo: %i[picture]
+            Photo: %i[picture],
+            SprayWall: %i[picture]
           }
         }
       end

@@ -174,4 +174,21 @@ class UserTest < ActiveSupport::TestCase
   test "friends excludes pending follows" do
     assert_not_includes users(:super_admin_user).friends, follows(:follow_user_to_user_pending)
   end
+
+  test "climbing_types lists crag types then pan, in front display order" do
+    user = User.new(pan: true, bouldering: true, sport_climbing: true, via_ferrata: false)
+
+    assert_equal %w[sport_climbing bouldering pan], user.climbing_types
+
+    (Climb::CRAG_LIST + [ Climb::PAN ]).each { |climbing_type| user[climbing_type] = true }
+
+    assert_equal %w[sport_climbing bouldering multi_pitch trad_climbing aid_climbing deep_water via_ferrata pan], user.climbing_types
+    assert_empty User.new.climbing_types
+  end
+
+  test "detail_to_json and local_climber_to_json expose climbing_types" do
+    assert_equal @user.climbing_types, @user.detail_to_json[:climbing_types]
+    assert_equal @user.climbing_types, @user.local_climber_to_json[:climbing_types]
+    assert_equal @user.pan, @user.detail_to_json[:pan]
+  end
 end

@@ -215,6 +215,10 @@ class User < ApplicationRecord
     attachment_object(avatar)
   end
 
+  def climbing_types
+    (Climb::CRAG_LIST + [ Climb::PAN ]).select { |climbing_type| self[climbing_type] }
+  end
+
   def local_climber_to_json
     Rails.cache.fetch("#{cache_key_with_version}/local_climber_to_json", expires_in: 28.days) do
       {
@@ -235,6 +239,7 @@ class User < ApplicationRecord
         deep_water: deep_water,
         via_ferrata: via_ferrata,
         pan: pan,
+        climbing_types: climbing_types,
         grade_min: grade_min,
         grade_max: grade_max,
         last_activity_at: last_activity_at,
@@ -358,6 +363,7 @@ class User < ApplicationRecord
       deep_water: deep_water,
       via_ferrata: via_ferrata,
       pan: pan,
+      climbing_types: climbing_types,
       grade_max: grade_max,
       grade_min: grade_min,
       public_profile: public_profile,

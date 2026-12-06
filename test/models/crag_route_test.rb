@@ -105,4 +105,50 @@ class CragRouteTest < ActiveSupport::TestCase
     assert_predicate @route_one, :invalid?
     assert_includes @route_one.errors[:grade], I18n.t("activerecord.errors.messages.inclusion")
   end
+
+  test "difficulty_appreciation_status follows front thresholds" do
+    route = CragRoute.new
+    {
+      1.0 => "hard",
+      0.6 => "hard",
+      0.59 => "pretty_hard",
+      0.2 => "pretty_hard",
+      0.19 => "just",
+      0.0 => "just",
+      -0.2 => "just",
+      -0.21 => "pretty_soft",
+      -0.6 => "pretty_soft",
+      -0.61 => "soft",
+      -1.0 => "soft"
+    }.each do |value, status|
+      route.difficulty_appreciation = value
+
+      assert_equal status, route.difficulty_appreciation_status, "difficulty_appreciation = #{value}"
+    end
+  end
+
+  test "difficulty_appreciation_status is nil without votes" do
+    assert_nil CragRoute.new(difficulty_appreciation: nil).difficulty_appreciation_status
+  end
+
+  test "summary_to_json exposes difficulty_appreciation_status" do
+    @route_one.difficulty_appreciation = 0.7
+
+    assert_equal "hard", @route_one.summary_to_json[:difficulty_appreciation_status]
+    assert_in_delta 0.7, @route_one.summary_to_json[:difficulty_appreciation]
+    assert_equal "hard", @route_one.detail_to_json[:difficulty_appreciation_status]
+  end
+
+  test "crag_app_path points to the route inside its crag page" do
+    @route_one.slug_name = "ma-voie"
+    @route_one.crag.slug_name = "ma-falaise"
+
+    assert_equal "/crags/#{@route_one.crag_id}/ma-falaise/routes/#{@route_one.id}/ma-voie", @route_one.crag_app_path
+    assert_equal "/crag-routes/#{@route_one.id}/ma-voie", @route_one.app_path
+  end
+
+  test "summary_to_json exposes crag_app_path" do
+    assert_equal @route_one.crag_app_path, @route_one.summary_to_json[:crag_app_path]
+    assert_equal @route_one.crag_app_path, @route_one.summary_to_json(with_crag_in_sector: false)[:crag_app_path]
+  end
 end

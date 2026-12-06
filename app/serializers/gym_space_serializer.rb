@@ -52,6 +52,10 @@ class GymSpaceSerializer < BaseSerializer
     object.attachment_object(object.three_d_picture)
   end
 
+  def self.picture_attachment(object)
+    object.picture_attachment_object
+  end
+
   def self.avatar_attachment(object)
     if object.representation_type == "3d"
       three_d_picture_attachment(object)

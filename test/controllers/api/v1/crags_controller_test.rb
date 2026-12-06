@@ -166,6 +166,10 @@ module Api
 
         assert json_response.key?("route_figures")
         assert json_response.key?("crag_with_levels")
+        crag_data = json_response["crag_with_levels"].values.first["crag"]
+
+        assert_kind_of Integer, crag_data["id"]
+        assert(%w[app_path climbing_types seasons orientations latitude longitude approaches].all? { |key| crag_data.key?(key) })
 
         post advanced_search_api_v1_crags_url,
              params: { latitude: 44.4, longitude: 5.0, distance: 20 },
@@ -348,6 +352,41 @@ module Api
         json_response = response.parsed_body
 
         assert_equal 0, json_response["features"].size
+      end
+
+      # Falaise orientée uniquement nord-est : elle doit ressortir avec le filtre « est »
+      def only_north_east_crag
+        crag = crags(:orpierre)
+        crag.update_columns(Orientation::LIST.index_with { |orientation| orientation == "north_east" })
+        crag
+      end
+
+      test "should filter advanced search east orientation with north east crags" do
+        crag = only_north_east_crag
+
+        post advanced_search_api_v1_crags_url, params: { orientation: { east: true } }, headers: @user_headers, as: :json
+
+        assert_response :success
+        assert_includes response.parsed_body["crag_with_levels"].keys, "crag-#{crag.id}"
+
+        post advanced_search_api_v1_crags_url, params: { orientation: { west: true } }, headers: @user_headers, as: :json
+
+        assert_response :success
+        assert_not_includes response.parsed_body["crag_with_levels"].keys, "crag-#{crag.id}"
+      end
+
+      test "should filter geo_json east orientation with north east crags" do
+        crag = only_north_east_crag
+
+        get geo_json_api_v1_crags_url, params: { orientations: [ "east" ] }, headers: @user_headers
+
+        assert_response :success
+        assert_includes response.parsed_body["features"].map { |feature| feature["properties"]["id"] }, crag.id
+
+        get geo_json_api_v1_crags_url, params: { orientations: [ "west" ] }, headers: @user_headers
+
+        assert_response :success
+        assert_not_includes response.parsed_body["features"].map { |feature| feature["properties"]["id"] }, crag.id
       end
 
       test "should filter geo_json by orientations" do

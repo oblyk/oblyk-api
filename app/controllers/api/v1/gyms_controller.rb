@@ -341,7 +341,8 @@ module Api
             order: gym_space_group.order,
             gym: {
               id: gym_space_group.gym_id,
-              slug_name: gym_space_group.gym.id
+              slug_name: gym_space_group.gym.id,
+              app_path: gym_space_group.gym.app_path
             },
             gym_spaces: []
           }
@@ -487,6 +488,7 @@ module Api
             id: space.id,
             name: space.name,
             slug_name: space.slug_name,
+            app_path: space.app_path,
             color: space.sectors_color,
             text_contrast_color: Color.black_or_white_rgb(space.sectors_color || "rgb(0,0,0)"),
             three_d_gltf_url: space.three_d_gltf_url,

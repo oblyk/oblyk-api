@@ -21,7 +21,7 @@ class Championship < ApplicationRecord
   validates :name, presence: true
 
   def app_path
-    "/gyms/#{gym_id}/#{gym.slug_name}/championships/#{id}"
+    "/gyms/#{gym_id}/#{gym.slug_name}/championships/#{id}/#{slug_name}"
   end
 
   def app_admin_path

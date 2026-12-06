@@ -75,7 +75,7 @@ module Api
         season = params.fetch(:season, nil)
         grade = params.fetch(:grade, nil)
 
-        crag_object = Crag.includes(:crag_routes, photo: { picture_attachment: :blob })
+        crag_object = Crag.all
 
         # Approach time
         if max_approach_time.present?
@@ -91,7 +91,7 @@ module Api
 
           orientations << "north OR north_east OR north_west" if orientation[:north]
           orientations << "south OR south_east OR south_west" if orientation[:south]
-          orientations << "east OR south_east OR south_east" if orientation[:east]
+          orientations << "east OR north_east OR south_east" if orientation[:east]
           orientations << "west OR north_west OR south_west" if orientation[:west]
 
           crag_object = crag_object.where(orientations.join(" OR "))
@@ -147,24 +147,9 @@ module Api
         crag_statics = ::Statistics::CragStatistic.new
         crag_statics.crags = crags
 
-        crag_with_levels = {}
-        crags.each do |crag|
-          crag_with_levels["crag-#{crag.id}"] ||= {
-            levels: {},
-            crag: crag
-          }
-
-          crag.crag_routes.each do |crag_route|
-            next if crag_route.max_grade_value.zero?
-
-            crag_with_levels["crag-#{crag.id}"][:levels][crag_route.max_grade_value] ||= { count: 0 }
-            crag_with_levels["crag-#{crag.id}"][:levels][crag_route.max_grade_value][:count] += 1
-          end
-        end
-
         render json: {
           route_figures: crag_statics.route_figures,
-          crag_with_levels: crag_with_levels
+          crag_with_levels: crag_statics.crag_with_levels(current_user: @current_user)
         }, status: :ok
       end
 
@@ -252,7 +237,7 @@ module Api
             orientations_filter = []
             orientations_filter << "north OR north_east OR north_west" if orientations.include?("north")
             orientations_filter << "south OR south_east OR south_west" if orientations.include?("south")
-            orientations_filter << "east OR south_east OR south_east" if orientations.include?("east")
+            orientations_filter << "east OR north_east OR south_east" if orientations.include?("east")
             orientations_filter << "west OR north_west OR south_west" if orientations.include?("west")
             crags = crags.where(orientations_filter.join(" OR "))
           end

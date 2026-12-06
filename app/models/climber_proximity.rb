@@ -133,6 +133,7 @@ class ClimberProximity
       id: user.id,
       uuid: user.uuid,
       slug_name: user.slug_name,
+      app_path: user.app_path,
       first_name: user.first_name,
       full_name: user.full_name,
       attachments: {

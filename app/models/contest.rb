@@ -58,6 +58,10 @@ class Contest < ApplicationRecord
     "/gyms/#{gym.id}/#{gym.slug_name}/admins/contests/#{id}"
   end
 
+  def rankers_app_path
+    "/gyms/#{gym.id}/#{gym.slug_name}/contests/rankers/#{id}/#{slug_name}#{'?by_team=true' if team_contest}"
+  end
+
   def remaining_places
     total_capacity ? total_capacity - (contest_participants.size || 0) : nil
   end
@@ -97,6 +101,7 @@ class Contest < ApplicationRecord
         name: name,
         app_path: app_path,
         app_admin_path: app_admin_path,
+        rankers_app_path: rankers_app_path,
         slug_name: slug_name,
         description: description,
         gym_id: gym_id,
