@@ -32,14 +32,6 @@ module ActiveSupport
     number_of_processors = ENV.fetch("TEST_NUMBER_OF_PROCESSORS", ENV.fetch("PARALLEL_WORKERS", nil))
     parallelize(workers: number_of_processors)
 
-    parallelize_setup do |worker|
-      SimpleCov.command_name "#{SimpleCov.command_name}-#{worker}"
-    end
-
-    parallelize_teardown do |_worker|
-      SimpleCov.result
-    end
-
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
   end
