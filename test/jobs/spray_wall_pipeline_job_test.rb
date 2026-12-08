@@ -57,6 +57,33 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
     assert_not_nil @pipeline.end_at
   end
 
+  test "sends a reduced picture to roboflow when picture is too big and normalizes holds on it" do
+    big_picture = Vips::Image.black(8192, 6144).jpegsave_buffer
+    @spray_wall.update!(picture_width: 8192, picture_height: 6144)
+    @spray_wall.picture.attach(io: StringIO.new(big_picture), filename: "big.jpg", content_type: "image/jpeg")
+    sent_image = nil
+    outline_holds = lambda do |image|
+      sent_image = image
+      # Vertices in pixels of the reduced image (4096 x 3072)
+      { "contours_json" => [ { "vertices" => [ { "x" => 0, "y" => 0 }, { "x" => 0, "y" => 307.2 }, { "x" => 409.6, "y" => 307.2 }, { "x" => 409.6, "y" => 0 } ] } ] }
+    end
+
+    stub_outline_holds(outline_holds) do
+      SprayWallPipelineJob.perform_now(@pipeline.id)
+    end
+
+    sent = Vips::Image.new_from_buffer(sent_image, "")
+
+    assert_equal [ 4096, 3072 ], [ sent.width, sent.height ]
+    assert_equal "completed", @pipeline.reload.status
+
+    hold = @spray_wall.spray_wall_holds.where(source: "ai_segmentation").find_by(min_x: 0.0)
+
+    assert_in_delta 0.0, hold.min_x
+    assert_in_delta 0.1, hold.max_x
+    assert_in_delta 0.1, hold.max_y
+  end
+
   test "uses the api key and end point of the pipeline ai service" do
     client_args = nil
     fake_client = Object.new

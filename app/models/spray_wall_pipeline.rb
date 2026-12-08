@@ -21,13 +21,13 @@ class SprayWallPipeline < ApplicationRecord
     %w[completed failed cancelled].exclude? status
   end
 
-  def create_holds_from_contours_json!
-    picture_height = spray_wall.picture_height
-    picture_width = spray_wall.picture_width
+  # image_width / image_height: size of the image sent to the AI (it can be a reduced copy of the picture),
+  # contour vertices are in pixels of that image
+  def create_holds_from_contours_json!(image_width: spray_wall.picture_width, image_height: spray_wall.picture_height)
     transaction do
       body["contours_json"].each do |contour_json|
         points = contour_json["vertices"].map do |xy|
-          [ xy["x"].to_f / picture_width, xy["y"].to_f / picture_height ]
+          [ xy["x"].to_f / image_width, xy["y"].to_f / image_height ]
         end
         SprayWallHold.new(spray_wall: spray_wall, points: points, source: "ai_segmentation").save
       end

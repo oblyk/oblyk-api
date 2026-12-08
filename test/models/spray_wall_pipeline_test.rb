@@ -106,6 +106,17 @@ class SprayWallPipelineTest < ActiveSupport::TestCase
     assert_equal 2, @pipeline.detected_holds_count
   end
 
+  test "create_holds_from_contours_json! normalizes on given image dimensions" do
+    @pipeline.update!(status: "holds_creating", body: { "contours_json" => [ square_contour(0, 0) ] })
+
+    @pipeline.create_holds_from_contours_json!(image_width: 200, image_height: 400)
+
+    hold = @spray_wall.spray_wall_holds.where(source: "ai_segmentation").find_by(min_x: 0.0)
+
+    assert_in_delta 0.5, hold.max_x
+    assert_in_delta 0.2, hold.max_y
+  end
+
   test "create_holds_from_contours_json! skips invalid contours" do
     degenerate = { "vertices" => [ { "x" => 10, "y" => 10 }, { "x" => 20, "y" => 20 } ] }
     @pipeline.update!(body: { "contours_json" => [ degenerate, square_contour(0, 0) ] })
