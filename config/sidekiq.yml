@@ -1,5 +1,5 @@
 ---
-:concurrency: 1
+:concurrency: <%= ENV.fetch("SIDEKIQ_CONCURRENCY", 5) %>
 :timeout: 25
 :max_retries: 10
 :queues:
