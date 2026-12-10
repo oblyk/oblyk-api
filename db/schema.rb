@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_110656) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_165109) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1492,6 +1492,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_110656) do
     t.bigint "spray_wall_id"
     t.bigint "outline_holds_ai_service_id"
     t.string "status"
+    t.integer "tiles_count", default: 1
+    t.integer "tiles_processed_count", default: 0
     t.json "body"
     t.datetime "start_at"
     t.datetime "end_at"

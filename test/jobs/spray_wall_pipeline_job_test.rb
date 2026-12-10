@@ -3,6 +3,8 @@
 require "test_helper"
 
 class SprayWallPipelineJobTest < ActiveJob::TestCase
+  include ActionCable::TestHelper
+
   setup do
     # Spray wall neuf (sans prise) : la photo ne peut plus être changée une fois des prises créées
     @spray_wall = SprayWall.create!(
@@ -17,11 +19,13 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
   end
 
   # Replaces the AI service client (RoboflowApi instance) by a fake one
-  # result: value returned by outline_holds, or lambda called with the image
+  # result: value returned by outline_holds, or lambda called with the image (and the progress callbacks if it takes 2 arguments)
   def stub_outline_holds(result, &)
     fake_client = Object.new
-    fake_client.define_singleton_method(:outline_holds) do |image|
-      result.respond_to?(:call) ? result.call(image) : result
+    fake_client.define_singleton_method(:outline_holds) do |image, **callbacks|
+      next result unless result.respond_to?(:call)
+
+      result.arity == 2 ? result.call(image, callbacks) : result.call(image)
     end
     RoboflowApi.stub(:new, fake_client, &)
   end
@@ -87,7 +91,7 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
   test "uses the api key and end point of the pipeline ai service" do
     client_args = nil
     fake_client = Object.new
-    fake_client.define_singleton_method(:outline_holds) { |_image| false }
+    fake_client.define_singleton_method(:outline_holds) { |_image, **_callbacks| false }
     new_client = lambda do |*args|
       client_args = args
       fake_client
@@ -174,6 +178,55 @@ class SprayWallPipelineJobTest < ActiveJob::TestCase
     end
 
     assert_equal "failed", @pipeline.reload.status
+  end
+
+  test "saves and broadcasts the progress reported tile by tile" do
+    outline_holds = lambda do |_image, callbacks|
+      callbacks[:on_tiles].call(3)
+      3.times { callbacks[:on_tile_done].call }
+      roboflow_response
+    end
+    stream = "spray_wall_#{@spray_wall.id}.spray_wall_pipeline"
+
+    stub_outline_holds(outline_holds) do
+      SprayWallPipelineJob.perform_now(@pipeline.id)
+    end
+
+    @pipeline.reload
+
+    assert_equal [ 3, 3 ], [ @pipeline.tiles_count, @pipeline.tiles_processed_count ]
+    progress = broadcasts(stream).map { |message| JSON.parse(message)["data"]["attributes"].values_at("tiles_count", "tiles_processed_count") }
+
+    assert_includes progress, [ 3, 0 ]
+    assert_includes progress, [ 3, 1 ]
+    assert_includes progress, [ 3, 2 ]
+    assert_includes progress, [ 3, 3 ]
+  end
+
+  test "outlines holds tile by tile with the tiled roboflow service" do
+    @pipeline.update!(outline_holds_ai_service: outline_holds_ai_services(:roboflow_tiled_service))
+    @spray_wall.update!(picture_width: 512, picture_height: 512)
+    fake_client = Object.new
+    # Every tile answers a 100 px square at (100, 100): image.jpg (512 px) is upscaled to 3000 px, i.e. 16 tiles
+    fake_client.define_singleton_method(:outline_holds) do |_tile|
+      { "contours_json" => [ { "vertices" => [ { "x" => 100, "y" => 100 }, { "x" => 200, "y" => 100 }, { "x" => 200, "y" => 200 }, { "x" => 100, "y" => 200 } ] } ] }
+    end
+
+    RoboflowApi.stub(:new, fake_client) do
+      assert_difference -> { @spray_wall.spray_wall_holds.where(source: "ai_segmentation").count }, 16 do
+        SprayWallPipelineJob.perform_now(@pipeline.id)
+      end
+    end
+
+    @pipeline.reload
+
+    assert_equal "completed", @pipeline.status
+    assert_equal [ 16, 16 ], [ @pipeline.tiles_count, @pipeline.tiles_processed_count ]
+    assert_equal 16, @pipeline.body["tiling"]["tiles"]
+    first_hold = @spray_wall.spray_wall_holds.where(source: "ai_segmentation").min_by(&:min_x)
+
+    assert_in_delta 100.0 / 3000, first_hold.min_x, 0.001
+    assert_in_delta 200.0 / 3000, first_hold.max_x, 0.001
   end
 
   test "is enqueued on default queue" do

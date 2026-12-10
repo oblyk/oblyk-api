@@ -191,6 +191,23 @@ class SprayWallHoldTest < ActiveSupport::TestCase
     end
   end
 
+  test "broadcast_collection sends all holds in one message" do
+    holds = [ @hold, spray_wall_holds(:hold_two) ]
+
+    assert_broadcasts(broadcasting, 1) do
+      SprayWallHold.broadcast_collection(@spray_wall.id, holds)
+    end
+    data = ActiveSupport::JSON.decode(broadcasts(broadcasting).last)["data"]
+
+    assert_equal holds.map { |hold| hold.id.to_s }, data.pluck("id")
+  end
+
+  test "broadcast_collection sends nothing without holds" do
+    assert_no_broadcasts(broadcasting) do
+      SprayWallHold.broadcast_collection(@spray_wall.id, [])
+    end
+  end
+
   test "broadcast destroy action on destroy" do
     hold = build_hold(CLOCKWISE_SQUARE.map(&:dup))
     hold.save!

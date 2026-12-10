@@ -69,6 +69,8 @@ module Api
       end
 
       def destroy
+        return unless @spray_wall.destroyable?
+
         if @spray_wall.destroy
           head :no_content
         else

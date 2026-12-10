@@ -27,8 +27,24 @@ class SprayWallTest < ActiveSupport::TestCase
     assert_includes @spray_wall.errors[:gym_sector_id], "must_belong_to_gym"
   end
 
+  def picture_attachable
+    { io: File.open(file_fixture("image.jpg")), filename: "image.jpg", content_type: "image/jpeg" }
+  end
+
+  test "picture is mandatory on create" do
+    spray_wall = SprayWall.new(gym: @gym, name: "Sans photo")
+
+    assert_not spray_wall.valid?
+    assert_includes spray_wall.errors[:picture], "is_mandatory"
+  end
+
+  test "picture is not checked on update" do
+    assert_not_predicate @spray_wall.picture, :attached?
+    assert_predicate @spray_wall, :valid?
+  end
+
   test "set_number increments number per gym on create" do
-    spray_wall = SprayWall.create!(gym: @gym, name: "Nouveau")
+    spray_wall = SprayWall.create!(gym: @gym, name: "Nouveau", picture: picture_attachable)
 
     assert_equal 4, spray_wall.number
   end

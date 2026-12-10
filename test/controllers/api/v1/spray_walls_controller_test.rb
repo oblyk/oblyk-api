@@ -15,6 +15,14 @@ module Api
         @public_headers = api_access_token_headers
       end
 
+      def picture_upload
+        fixture_file_upload("test/fixtures/files/image.jpg", "image/jpeg")
+      end
+
+      def multipart_headers
+        @admin_headers.except("Content-Type")
+      end
+
       def data_ids
         response.parsed_body["data"].pluck("id").map(&:to_i)
       end
@@ -57,8 +65,8 @@ module Api
       test "should create spray wall" do
         assert_difference("SprayWall.count", 1) do
           post api_v1_gym_spray_walls_url(gym_id: @gym.id),
-               params: { spray_wall: { name: "Nouveau spray", gym_sector_id: gym_sectors(:my_gym_sector).id } },
-               headers: @admin_headers, as: :json
+               params: { spray_wall: { name: "Nouveau spray", gym_sector_id: gym_sectors(:my_gym_sector).id, picture: picture_upload } },
+               headers: multipart_headers
         end
         assert_response :success
         json = response.parsed_body["data"]["attributes"]
@@ -70,8 +78,8 @@ module Api
 
       test "should create spray wall with picture and store its dimensions" do
         post api_v1_gym_spray_walls_url(gym_id: @gym.id),
-             params: { spray_wall: { name: "Avec photo", picture: fixture_file_upload("test/fixtures/files/image.jpg", "image/jpeg") } },
-             headers: @admin_headers.except("Content-Type")
+             params: { spray_wall: { name: "Avec photo", picture: picture_upload } },
+             headers: multipart_headers
 
         assert_response :success
         spray_wall = SprayWall.find(response.parsed_body["data"]["id"])
@@ -83,10 +91,20 @@ module Api
 
       test "should ignore gym_space_id when creating spray wall" do
         post api_v1_gym_spray_walls_url(gym_id: @gym.id),
-             params: { spray_wall: { name: "Nouveau spray", gym_space_id: gym_spaces(:my_gym_boulder_space).id } },
-             headers: @admin_headers, as: :json
+             params: { spray_wall: { name: "Nouveau spray", gym_space_id: gym_spaces(:my_gym_boulder_space).id, picture: picture_upload } },
+             headers: multipart_headers
 
         assert_response :success
+      end
+
+      test "should not create spray wall without picture" do
+        assert_no_difference("SprayWall.count") do
+          post api_v1_gym_spray_walls_url(gym_id: @gym.id),
+               params: { spray_wall: { name: "Sans photo" } },
+               headers: @admin_headers, as: :json
+        end
+        assert_response :unprocessable_content
+        assert_includes response.parsed_body["error"]["picture"], "is_mandatory"
       end
 
       test "should not archive spray wall without manage_opening role" do
@@ -267,7 +285,7 @@ module Api
         @gym.update_column(:plan, "free_trial")
 
         assert_difference("SprayWall.count", 1) do
-          post api_v1_gym_spray_walls_url(gym_id: @gym.id), params: { spray_wall: { name: "Essai" } }, headers: @admin_headers, as: :json
+          post api_v1_gym_spray_walls_url(gym_id: @gym.id), params: { spray_wall: { name: "Essai", picture: picture_upload } }, headers: multipart_headers
         end
         assert_response :success
       end

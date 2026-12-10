@@ -34,6 +34,39 @@ class RoboflowApiTest < ActiveSupport::TestCase
     assert_equal @image, Base64.strict_decode64(payload["inputs"]["image"]["value"])
   end
 
+  test "outline_holds reports its progress as a single tile" do
+    response = FakeResponse.new(200, { outputs: [ { "contours_json" => [] } ] }.to_json)
+    events = []
+
+    RestClient::Request.stub(:execute, response) do
+      @roboflow.outline_holds(@image, on_tiles: ->(count) { events << [ :tiles, count ] }, on_tile_done: -> { events << :done })
+    end
+
+    assert_equal [ [ :tiles, 1 ], :done ], events
+  end
+
+  test "outline_holds does not report a done tile when roboflow fails" do
+    events = []
+    raise_error = ->(_args) { raise RestClient::InternalServerError }
+
+    result = RestClient::Request.stub(:execute, raise_error) do
+      @roboflow.outline_holds(@image, on_tiles: ->(_count) { events << :tiles }, on_tile_done: -> { events << :done })
+    end
+
+    assert_not result
+    assert_equal [ :tiles ], events
+  end
+
+  test "outline_holds does not swallow progress callback errors" do
+    response = FakeResponse.new(200, { outputs: [ {} ] }.to_json)
+
+    assert_raises(ActiveRecord::StatementInvalid) do
+      RestClient::Request.stub(:execute, response) do
+        @roboflow.outline_holds(@image, on_tile_done: -> { raise ActiveRecord::StatementInvalid })
+      end
+    end
+  end
+
   test "outline_holds returns false when response code is not 200" do
     response = FakeResponse.new(202, { outputs: [ {} ] }.to_json)
 

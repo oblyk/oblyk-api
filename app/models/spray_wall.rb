@@ -16,6 +16,7 @@ class SprayWall < ApplicationRecord
 
   validate :gym_sector_in_gym
   validate :picture_locked_by_holds, on: :update
+  validates :picture, presence: true, on: :create
 
   before_create :set_number
   before_destroy :check_no_other_users_ascents, prepend: true
@@ -43,6 +44,10 @@ class SprayWall < ApplicationRecord
     self.picture_height = meta[:height]
     self.picture_width = meta[:width]
     save
+  end
+
+  def destroyable?
+    spray_wall_routes.empty?
   end
 
   def picture_url

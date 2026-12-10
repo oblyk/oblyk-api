@@ -22,6 +22,15 @@ class SprayWallPipelineSerializerTest < ActiveSupport::TestCase
     assert_equal @pipeline.spray_wall_id.to_s, data["relationships"]["spray_wall"]["data"]["id"]
   end
 
+  test "It contains the tiles progress" do
+    @pipeline.tiles_count = 20
+    @pipeline.tiles_processed_count = 7
+    attributes = serialize(@pipeline)["attributes"]
+
+    assert_equal 20, attributes["tiles_count"]
+    assert_equal 7, attributes["tiles_processed_count"]
+  end
+
   test "body is not exposed" do
     @pipeline.body = { "contours_json" => [] }
 

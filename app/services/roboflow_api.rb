@@ -9,7 +9,18 @@ class RoboflowApi
   end
 
   # @param [String] image binary content, sent inline so the picture needs no public URL
-  def outline_holds(image)
+  # @param [Proc] on_tiles / on_tile_done progress callbacks, same interface as RoboflowTiledApi (here: one tile)
+  # Errors raised by the callbacks are not swallowed (they are not Roboflow failures)
+  def outline_holds(image, on_tiles: nil, on_tile_done: nil)
+    on_tiles&.call(1)
+    output = request_outputs(image)
+    on_tile_done&.call if output
+    output
+  end
+
+  private
+
+  def request_outputs(image)
     request = RestClient::Request.execute(
       method: :post,
       url: @end_point,

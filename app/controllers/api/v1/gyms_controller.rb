@@ -380,6 +380,7 @@ module Api
         data[:gym_openers_count] = @gym.gym_openers.count if figures.include? "gym_openers_count"
         data[:publications_count] = @gym.publications.where.not(published_at: nil).count if figures.include? "publications_count"
         data[:publication_drafts_count] = @gym.publications.where(published_at: nil).count if figures.include? "publication_drafts_count"
+        data[:unarchvied_spray_walls_count] = @gym.spray_walls.where(archived_at: nil).count if figures.include? "unarchvied_spray_walls_count"
         if figures.include? "comments_count"
           route_comments_count = Comment.joins("INNER JOIN gym_routes ON commentable_id = gym_routes.id")
                                         .joins("INNER JOIN gym_sectors ON gym_routes.gym_sector_id = gym_sectors.id")

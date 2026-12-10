@@ -142,12 +142,66 @@ class SprayWallPipelineTest < ActiveSupport::TestCase
     assert_nil @pipeline.end_at
   end
 
-  test "create_holds_from_contours_json! broadcasts created holds" do
+  test "create_holds_from_contours_json! broadcasts created holds in one message" do
     @pipeline.update!(body: { "contours_json" => [ square_contour(0, 0), square_contour(500, 400) ] })
 
-    assert_broadcasts("spray_wall_#{@spray_wall.id}.spray_wall_hold", 2) do
+    assert_broadcasts("spray_wall_#{@spray_wall.id}.spray_wall_hold", 1) do
       @pipeline.create_holds_from_contours_json!
     end
+    message = broadcasts("spray_wall_#{@spray_wall.id}.spray_wall_hold").last
+    data = ActiveSupport::JSON.decode(message)["data"]
+
+    assert_equal 2, data.size
+    assert_equal @spray_wall.spray_wall_holds.where(source: "ai_segmentation").order(:id).last(2).map { |hold| hold.id.to_s }.sort, data.pluck("id").sort
+    assert(data.all? { |hold| hold["attributes"]["source"] == "ai_segmentation" })
+  end
+
+  test "create_holds_from_contours_json! updates spray wall counter and touches it" do
+    @pipeline.update!(body: { "contours_json" => [ square_contour(0, 0), square_contour(500, 400) ] })
+    @spray_wall.update_column(:updated_at, 1.day.ago)
+
+    assert_difference -> { @spray_wall.reload.spray_wall_holds_count }, 2 do
+      @pipeline.create_holds_from_contours_json!
+    end
+    assert_operator @spray_wall.updated_at, :>, 1.minute.ago
+  end
+
+  test "create_holds_from_contours_json! stores computed geometry and defaults" do
+    @pipeline.update!(body: { "contours_json" => [ square_contour(500, 400) ] })
+
+    @pipeline.create_holds_from_contours_json!
+    hold = @spray_wall.spray_wall_holds.where(source: "ai_segmentation").reorder(:id).last
+
+    assert_in_delta 0.55, hold.cx
+    assert_in_delta 0.55, hold.cy
+    assert_equal 4, hold.points.size
+    assert_predicate hold, :active
+    assert_not hold.hidden_hold
+    assert_equal 0, hold.spray_wall_route_holds_count
+    assert_not_nil hold.created_at
+  end
+
+  test "create_holds_from_contours_json! stores AI confidence" do
+    @pipeline.update!(body: { "contours_json" => [ square_contour(0, 0).merge("confidence" => 0.8731), square_contour(500, 400) ] })
+
+    @pipeline.create_holds_from_contours_json!
+    holds = @spray_wall.spray_wall_holds.where(source: "ai_segmentation").reorder(:id).last(2)
+
+    assert_in_delta 0.8731, holds.first.confidence
+    assert_nil holds.last.confidence
+  end
+
+  test "create_holds_from_contours_json! with no valid contour inserts and broadcasts nothing" do
+    degenerate = { "vertices" => [ { "x" => 10, "y" => 10 }, { "x" => 20, "y" => 20 } ] }
+    @pipeline.update!(body: { "contours_json" => [ degenerate ] })
+
+    assert_no_difference [ "SprayWallHold.count", -> { @spray_wall.reload.spray_wall_holds_count } ] do
+      assert_no_broadcasts("spray_wall_#{@spray_wall.id}.spray_wall_hold") do
+        @pipeline.create_holds_from_contours_json!
+      end
+    end
+    assert_equal "completed", @pipeline.reload.status
+    assert_equal 1, @pipeline.detected_holds_count
   end
 
   test "broadcast on save" do

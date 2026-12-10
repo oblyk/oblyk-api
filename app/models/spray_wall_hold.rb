@@ -24,6 +24,14 @@ class SprayWallHold < ApplicationRecord
     ActionCable.server.broadcast "spray_wall_#{spray_wall_id}.spray_wall_hold", data
   end
 
+  # One message for many holds (bulk creation): data is a JSONAPI collection
+  def self.broadcast_collection(spray_wall_id, holds)
+    return if holds.blank?
+
+    data = SprayWallHoldSerializer.new(holds).serializable_hash
+    ActionCable.server.broadcast "spray_wall_#{spray_wall_id}.spray_wall_hold", data
+  end
+
   def broadcast_destroy
     data = {
       action: :destroy,

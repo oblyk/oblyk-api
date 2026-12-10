@@ -8,6 +8,16 @@ roboflow_service:
   api_key: <%= OutlineHoldsAiService.type_for_attribute(:api_key).serialize("test-roboflow-api-key").to_json %>
   experimental: false
 
+roboflow_tiled_service:
+  name: Roboflow tuiles
+  description: Détourage des prises par Roboflow, image découpée en tuiles
+  order: 0
+  version: 2.0
+  service_class: RoboflowTiledApi
+  end_point: https://serverless.roboflow.com/test-workflow
+  api_key: <%= OutlineHoldsAiService.type_for_attribute(:api_key).serialize("test-roboflow-api-key").to_json %>
+  experimental: true
+
 archived_service:
   name: Ancien service
   description: Service archivé

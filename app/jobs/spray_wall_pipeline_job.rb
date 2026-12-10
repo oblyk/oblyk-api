@@ -18,7 +18,7 @@ class SprayWallPipelineJob < ApplicationJob
     pipeline.status = "ai_running"
     pipeline.save
     image, image_dimensions = ai_picture(pipeline.spray_wall.picture.download)
-    response = ai_service.service.outline_holds(image)
+    response = ai_service.service.outline_holds(image, **progress_callbacks(pipeline))
     if response
       pipeline.body = response
       pipeline.status = "holds_creating"
@@ -34,6 +34,21 @@ class SprayWallPipelineJob < ApplicationJob
   end
 
   private
+
+  # The AI service reports its progress tile by tile, broadcast to the front for a progress bar
+  def progress_callbacks(pipeline)
+    {
+      on_tiles: lambda do |count|
+        pipeline.tiles_count = count
+        pipeline.tiles_processed_count = 0
+        pipeline.save
+      end,
+      on_tile_done: lambda do
+        pipeline.increment!(:tiles_processed_count)
+        pipeline.broadcast
+      end
+    }
+  end
 
   # Returns the image to send to the AI and its dimensions (empty when the original picture is sent as is)
   def ai_picture(picture)

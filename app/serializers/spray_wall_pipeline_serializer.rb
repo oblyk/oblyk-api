@@ -6,7 +6,9 @@ class SprayWallPipelineSerializer < BaseSerializer
   attributes :id,
              :status,
              :start_at,
-             :end_at
+             :end_at,
+             :tiles_count,
+             :tiles_processed_count
 
   attribute :running, &:run?
 end
