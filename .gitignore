@@ -59,3 +59,5 @@ config/gsc.keyfile.json
 
 # Ignore Claude local settings
 .claude/
+
+graphify-out
