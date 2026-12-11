@@ -27,6 +27,19 @@ class SprayWallTest < ActiveSupport::TestCase
     assert_includes @spray_wall.errors[:gym_sector_id], "must_belong_to_gym"
   end
 
+  test "valid without sector" do
+    @spray_wall.gym_sector = nil
+
+    assert_predicate @spray_wall, :valid?
+  end
+
+  test "invalid with a nonexistent sector id" do
+    @spray_wall.gym_sector_id = "NaN" # cast to 0 by ActiveRecord
+
+    assert_not @spray_wall.valid?
+    assert_includes @spray_wall.errors[:gym_sector_id], "must_belong_to_gym"
+  end
+
   def picture_attachable
     { io: File.open(file_fixture("image.jpg")), filename: "image.jpg", content_type: "image/jpeg" }
   end

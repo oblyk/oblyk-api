@@ -105,8 +105,8 @@ class SprayWall < ApplicationRecord
   end
 
   def gym_sector_in_gym
-    return unless gym_sector
-    return if gym_sector.gym_space&.gym_id == gym_id
+    return if gym_sector_id.blank? && gym_sector.nil?
+    return if gym_sector&.gym_space&.gym_id == gym_id
 
     errors.add(:gym_sector_id, "must_belong_to_gym")
   end
