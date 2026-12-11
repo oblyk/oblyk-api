@@ -71,6 +71,28 @@ module Api
         assert_equal @gym_route.id.to_s, json_response["data"]["id"]
       end
 
+      test "should return 404 on index if gym has no assigned_at" do
+        @gym.update_column(:assigned_at, nil)
+
+        get api_embedded_gym_gym_routes_url(gym_id: @gym.id), headers: @headers, as: :json
+
+        assert_response :not_found
+      end
+
+      test "should return 404 on show if gym has no assigned_at" do
+        @gym.update_column(:assigned_at, nil)
+
+        get api_embedded_gym_gym_route_url(gym_id: @gym.id, id: @gym_route.id), headers: @headers, as: :json
+
+        assert_response :not_found
+      end
+
+      test "should return 404 for non-existent gym" do
+        get api_embedded_gym_gym_routes_url(gym_id: 0), headers: @headers, as: :json
+
+        assert_response :not_found
+      end
+
       test "should return 404 for non-existent gym_route" do
         get api_embedded_gym_gym_route_url(gym_id: @gym.id, id: 0), headers: @headers, as: :json
 

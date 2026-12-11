@@ -597,6 +597,11 @@ Rails.application.routes.draw do
     namespace :embedded do
       resources :gyms, only: %i[show] do
         resources :gym_routes, only: %i[index show]
+        resources :spray_walls, only: %i[show] do
+          resources :spray_wall_routes, only: %i[index show] do
+            get :available_filters, on: :collection
+          end
+        end
       end
     end
   end
