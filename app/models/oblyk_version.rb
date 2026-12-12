@@ -19,7 +19,8 @@ class OblykVersion
       json[:user] = {
         uuid: user.uuid,
         name: user.full_name,
-        slug_name: user.slug_name
+        slug_name: user.slug_name,
+        app_path: user.app_path
       }
     end
     json
