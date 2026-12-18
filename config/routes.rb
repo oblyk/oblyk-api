@@ -282,6 +282,7 @@ Rails.application.routes.draw do
         resources :gym_label_templates do
           get :model, on: :collection
           get :print, on: :member
+          get :print_pdf, on: :member
           put :archived, on: :member
           put :unarchived, on: :member
           post :copy, on: :member

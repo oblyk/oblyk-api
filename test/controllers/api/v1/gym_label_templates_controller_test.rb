@@ -24,6 +24,29 @@ module Api
         assert_response :success
       end
 
+      test "should get index with archived templates" do
+        @template.archive!
+        get api_v1_gym_gym_label_templates_url(gym_id: @gym.id), params: { with_archived: "true" }, headers: @admin_headers
+
+        assert_response :success
+        assert_includes response.parsed_body.pluck("id"), @template.id
+      end
+
+      test "should get default template model" do
+        get model_api_v1_gym_gym_label_templates_url(gym_id: @gym.id), headers: @admin_headers
+
+        assert_response :success
+        assert_equal "one_by_row", response.parsed_body["label_direction"]
+      end
+
+      test "should copy template" do
+        assert_difference("GymLabelTemplate.count") do
+          post copy_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id), headers: @admin_headers
+        end
+        assert_response :success
+        assert_equal "#{@template.name} - copie", response.parsed_body["name"]
+      end
+
       test "should show template" do
         get api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id), headers: @admin_headers
 
@@ -100,6 +123,113 @@ module Api
             headers: @admin_headers
 
         assert_response :success
+        body = response.parsed_body
+
+        assert_equal @template.id, body["gym_label_template"]["id"]
+        assert_equal @gym.id, body["gym"]["id"]
+        assert_equal 1, body["pages"].size
+        assert_equal 2, body["pages"].first["routes"].size
+      end
+
+      test "should print selected routes with grouping and sorting params" do
+        route_one = gym_routes(:gym_route_one)
+        route_two = gym_routes(:gym_route_two)
+        get print_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            params: {
+              route_ids: [ route_one.id, route_two.id ],
+              group_by: "ungroup",
+              sort_by: "grade",
+              sort_direction: "desc",
+              routes_by_page: 1,
+              reference: "Bloc A"
+            },
+            headers: @admin_headers
+
+        assert_response :success
+        pages = response.parsed_body["pages"]
+
+        assert_equal [ [ route_two.id ], [ route_one.id ] ], pages.map { |page| page["routes"].pluck("id") }
+        assert_includes pages.first["reference"], "Bloc A"
+      end
+
+      test "should print preview routes set" do
+        get print_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            params: { preview_routes_set: "simple", reference: "[Réf]" },
+            headers: @admin_headers
+
+        assert_response :success
+        assert_equal %w[a b d e], response.parsed_body["pages"].first["routes"].pluck("id")
+      end
+
+      test "should print template as PDF" do
+        get print_pdf_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            params: { sector_id: gym_sectors(:my_gym_sector).id, reference: "Bloc A", construction_line: "true" },
+            headers: @admin_headers
+
+        assert_response :success
+        assert_equal "application/pdf", response.media_type
+        assert response.body.start_with?("%PDF")
+        assert_includes response.headers["Content-Disposition"], "inline"
+        assert_equal "Étiquettes - Bloc A - #{I18n.l(Date.current, format: :iso)} - #{@gym.name}.pdf", response.headers["X-Filename"]
+      end
+
+      test "should name the PDF after the template without reference" do
+        get print_pdf_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            params: { preview_routes_set: "simple" },
+            headers: @admin_headers
+
+        assert_response :success
+        assert_includes response.headers["X-Filename"], "Étiquettes - #{@template.name} - "
+      end
+
+      test "should require page setup to print a free template as PDF" do
+        @template.update!(page_format: "free")
+        url = print_pdf_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id)
+
+        get url, params: { preview_routes_set: "simple" }, headers: @admin_headers
+
+        assert_response :unprocessable_content
+        assert_equal [ "is_mandatory" ], response.parsed_body["error"]["page_format"]
+
+        get url, params: { preview_routes_set: "simple", page_format: "A5" }, headers: @admin_headers
+
+        assert_response :success
+      end
+
+      test "should not print PDF without routes" do
+        get print_pdf_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id), headers: @admin_headers
+
+        assert_response :unprocessable_content
+        assert_equal [ "is_mandatory" ], response.parsed_body["error"]["routes"]
+      end
+
+      test "should not print PDF without manage space role" do
+        get print_pdf_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            params: { preview_routes_set: "simple" },
+            headers: api_headers(user: :lulu)
+
+        assert_response :forbidden
+      end
+
+      test "should not print without session" do
+        get print_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            headers: api_access_token_headers
+
+        assert_response :unauthorized
+      end
+
+      test "should not print for user outside the gym team" do
+        get print_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            headers: api_headers(user: :normal_user)
+
+        assert_response :forbidden
+      end
+
+      test "should not print without manage space role" do
+        get print_api_v1_gym_gym_label_template_url(gym_id: @gym.id, id: @template.id),
+            headers: api_headers(user: :lulu)
+
+        assert_response :forbidden
       end
     end
   end
