@@ -83,7 +83,7 @@ gem "wkhtmltopdf-binary"
 
 # Generate circular chart PDFs
 gem "prawn"
-gem "prawn-svg", "0.34.2"
+gem "prawn-svg"
 
 # Generate QrCode
 gem "rqrcode"
