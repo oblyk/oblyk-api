@@ -142,6 +142,11 @@ module Api
             headers: @user_headers
 
         assert_response :success
+        tree = response.parsed_body
+        space = tree.find { |node| node["id"] == @gym_space.id }
+
+        assert_equal "GymSpace-#{@gym_space.id}", space["value"]
+        space["children"].each { |sector| assert_equal sector["id"], sector["value"] }
       end
 
       test_helper_file = "image.jpg"

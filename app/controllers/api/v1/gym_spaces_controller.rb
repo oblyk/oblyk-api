@@ -164,6 +164,7 @@ module Api
         @gym.gym_spaces.unarchived.includes(:gym_sectors).find_each do |gym_space|
           space = {
             id: gym_space.id,
+            value: "GymSpace-#{gym_space.id}",
             name: gym_space.name,
             type: "GymSpace",
             children: []
@@ -172,6 +173,7 @@ module Api
             routes_last_mounted = gym_sector.gym_routes.mounted.maximum(:created_at)
             sector = {
               id: gym_sector.id,
+              value: gym_sector.id,
               name: gym_sector.name,
               type: "GymSector",
               last_opening_date: routes_last_mounted
