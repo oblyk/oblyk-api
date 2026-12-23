@@ -16,10 +16,6 @@ OBLYK_API_URL: 'http://localhost:3000'
 OBLYK_APP_URL: 'http://localhost:8080'
 LOG_LEVEL: 'debug'
 
-# If honeypot params is find in request params :
-# -> then the applicant's ip is add to ip_black_list for a little moment
-HONEYPOT_PARAMS: 'honeypot_params'
-
 # activation of background tasks [true/false]
 GAP_GRADABLE: 'true'
 CRAG_ROUTE_ASCENTS_HISTORIZATION: 'true'
