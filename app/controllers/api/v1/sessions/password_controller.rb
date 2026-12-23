@@ -4,6 +4,10 @@ module Api
   module V1
     module Sessions
       class PasswordController < ApiController
+        rate_limit to: 5, within: 15.minutes, by: :rate_limit_email, with: :too_many_requests, name: "reset-email", only: :create
+        rate_limit to: 30, within: 15.minutes, with: :too_many_requests, name: "reset-ip", only: :create
+        rate_limit to: 30, within: 15.minutes, with: :too_many_requests, name: "update-ip", only: :update
+
         def create
           user = User.find_by email: params[:email]&.strip
           return head :ok if user.blank?

@@ -4,6 +4,9 @@ module Api
   module V1
     module Sessions
       class SigninController < ApiController
+        rate_limit to: 10, within: 3.minutes, by: :rate_limit_email, with: :too_many_requests, name: "email", only: :create
+        rate_limit to: 100, within: 3.minutes, with: :too_many_requests, name: "ip", only: :create
+
         def create
           user = User.find_by email: params[:email]
           not_found && return if user.blank?

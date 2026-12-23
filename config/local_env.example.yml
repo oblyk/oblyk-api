@@ -80,3 +80,7 @@ NPM_BIN_PATH: '/usr/local/bin'
 
 # Velo Grimpe api authorization token
 VELO_GRIMPE_AUTHORIZATION: 'velogrimpe-authorization-token'
+
+# Rack::Attack : max requests per minute and per IP, and trusted IPs (comma separated, CIDR allowed)
+RACK_ATTACK_REQUESTS_PER_MINUTE: '1000'
+RACK_ATTACK_SAFELISTED_IPS: ''

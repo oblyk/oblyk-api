@@ -93,6 +93,25 @@ module Api
         assert_response :success
       end
 
+      test "should limit password updates by user" do
+        update_password = lambda do
+          put update_password_api_v1_current_users_url,
+              params: { user: { password: "NewPassword123", password_confirmation: "NewPassword123" } },
+              headers: @user_headers,
+              as: :json
+        end
+
+        with_rate_limit_store do
+          10.times { update_password.call }
+
+          assert_response :success
+
+          update_password.call
+
+          assert_response :too_many_requests
+        end
+      end
+
       test "should upload avatar" do
         dummy_file = fixture_file_upload("test/fixtures/files/image.jpg", "image/jpeg")
         post avatar_api_v1_current_users_url,

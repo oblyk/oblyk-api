@@ -31,6 +31,9 @@ gem "bootsnap", require: false
 gem "jwt"
 gem "rack-cors"
 
+# Block and throttle abusive requests
+gem "rack-attack"
+
 # Addressable is an alternative implementation to the URI implementation
 gem "addressable"
 

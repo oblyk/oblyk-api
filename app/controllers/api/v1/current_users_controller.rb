@@ -9,6 +9,8 @@ module Api
       before_action :protected_by_session
       before_action :set_user
 
+      rate_limit to: 10, within: 15.minutes, by: -> { @current_user.id }, with: :too_many_requests, name: "update-password", only: :update_password
+
       def show
         render json: @user.detail_to_json(current_user: true), status: :ok
       end

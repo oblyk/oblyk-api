@@ -67,6 +67,19 @@ module Api
         }, status: :forbidden
       end
 
+      # Response of `rate_limit` when the limit is exceeded
+      def too_many_requests
+        render json: {
+          error: "Too many requests",
+          code_error: "too_many_requests"
+        }, status: :too_many_requests
+      end
+
+      # Identify a rate limit by the targeted account, so users sharing the same IP don't block each other
+      def rate_limit_email
+        params[:email].to_s.strip.downcase
+      end
+
       # Return error unless active session
       def protected_by_session
         verify_json_web_token

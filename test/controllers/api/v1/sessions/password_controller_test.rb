@@ -30,6 +30,46 @@ module Api
           assert_response :ok
         end
 
+        test "should limit reset password requests by email" do
+          with_rate_limit_store do
+            5.times { request_reset_for(@user.email) }
+
+            assert_response :ok
+
+            request_reset_for(@user.email)
+
+            assert_response :too_many_requests
+
+            request_reset_for("unknown@mail.com")
+
+            assert_response :ok
+          end
+        end
+
+        test "should limit reset password requests by ip" do
+          with_rate_limit_store do
+            30.times { |index| request_reset_for("unknown-#{index}@mail.com") }
+
+            assert_response :ok
+
+            request_reset_for("one-more@mail.com")
+
+            assert_response :too_many_requests
+          end
+        end
+
+        test "should limit password update attempts by ip" do
+          with_rate_limit_store do
+            30.times { |index| update_password_with("invalid_token_#{index}") }
+
+            assert_response :not_found
+
+            update_password_with("one_more_token")
+
+            assert_response :too_many_requests
+          end
+        end
+
         test "should update password with valid token" do
           @user.update_columns(
             reset_password_token: "valid_token",
@@ -110,6 +150,19 @@ module Api
           json_response = response.parsed_body
 
           assert_not_nil json_response["error"]
+        end
+
+        private
+
+        def request_reset_for(email)
+          post api_v1_sessions_reset_password_url, params: { email: email }, headers: @headers, as: :json
+        end
+
+        def update_password_with(token)
+          put api_v1_sessions_new_password_url,
+              params: { token: token, password: "NewPassword@123", password_confirmation: "NewPassword@123" },
+              headers: @headers,
+              as: :json
         end
       end
     end

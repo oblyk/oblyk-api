@@ -57,6 +57,29 @@ module Api
           assert_not_nil json_response["error"]
         end
 
+        test "should limit sign up attempts by ip" do
+          sign_up = lambda do |params, ip|
+            post api_v1_sessions_sign_up_url, params: params, headers: @headers, env: { "REMOTE_ADDR" => ip }, as: :json
+          end
+
+          with_rate_limit_store do
+            50.times { sign_up.call(@user_params.merge(email: "invalid-email"), "1.2.3.4") }
+
+            assert_response :unprocessable_content
+
+            assert_no_difference "User.count" do
+              sign_up.call(@user_params, "1.2.3.4")
+            end
+
+            assert_response :too_many_requests
+            assert_equal "too_many_requests", response.parsed_body["code_error"]
+
+            sign_up.call(@user_params, "5.6.7.8")
+
+            assert_response :created
+          end
+        end
+
         test "should not sign up if email already taken" do
           existing_user = users(:normal_user)
           assert_no_difference "User.count" do

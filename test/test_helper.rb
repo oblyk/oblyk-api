@@ -23,10 +23,12 @@ require_relative "../config/environment"
 require "rails/test_help"
 require "minitest/autorun"
 require "support/auth_helpers"
+require "support/rate_limit_helpers"
 
 module ActiveSupport
   class TestCase
     include AuthHelper
+    include RateLimitHelper
 
     # Run tests in parallel with specified workers
     number_of_processors = ENV.fetch("TEST_NUMBER_OF_PROCESSORS", ENV.fetch("PARALLEL_WORKERS", nil))

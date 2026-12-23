@@ -4,6 +4,9 @@ module Api
   module V1
     module Sessions
       class SignupController < ApiController
+        # By IP only, and deliberately high: many climbers may sign up from the same gym Wi-Fi (e.g. for a contest)
+        rate_limit to: 50, within: 15.minutes, with: :too_many_requests, only: :create
+
         def create
           user = User.new(user_params)
           if user.save
