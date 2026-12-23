@@ -23,6 +23,7 @@ module GymLabelPdf
         files = files_for(ref)
         pdf.font_families.update(ref.to_s => files) if files
       end
+      Emoji.register pdf
       pdf.font DEFAULT
     end
 
@@ -49,9 +50,46 @@ module GymLabelPdf
       [ (ratio * size) - pdf.font.height_at(size), 0 ].max
     end
 
-    # Removes the characters the current font cannot draw (emoji…), instead of printing empty boxes
+    # Removes the characters that cannot be drawn, instead of printing empty boxes. An emoji sequence
+    # without image is reduced to its first emoji.
     def printable(pdf, text)
-      text.to_s.each_char.select { |char| char.match?(/\s/) || pdf.font.glyph_present?(char) }.join
+      text.to_s.each_grapheme_cluster.map do |cluster|
+        next cluster if Emoji.image?(cluster)
+        next cluster[0] if Emoji.emoji?(pdf, cluster)
+
+        cluster.each_char.select { |char| char.match?(/\s/) || pdf.font.glyph_present?(char) }.join
+      end.join
+    end
+
+    # Width of a single line plain text, emoji included (Prawn's width_of only uses the current font)
+    def width_of(pdf, text, size:, style: :normal)
+      emoji, others = text.each_grapheme_cluster.partition { |cluster| Emoji.emoji?(pdf, cluster) }
+      width = pdf.width_of(others.join, size: size, style: style)
+      return width if emoji.empty?
+
+      pdf.font(Emoji::FONT) { width += pdf.width_of(emoji.join, size: size, style: style) }
+      width
+    end
+
+    # Height of a Prawn inline format text (Prawn's height_of measures the tags as text)
+    def height_of(pdf, text, **options)
+      fragments = pdf.text_formatter.format(text)
+      # With emoji the final gap can be negative, and the text would not fit in its own height
+      [ true, false ].map { |final_gap| pdf.height_of_formatted(fragments, options.merge(final_gap: final_gap)) }.max
+    end
+
+    # Height of a single line, emoji included
+    def line_height(pdf, text, size)
+      height = pdf.font.height_at(size)
+      return height unless Emoji.any?(pdf, text)
+
+      # Prawn needs room for the highest ascender + the lowest descender of the line
+      metrics = [ pdf.font.family, Emoji::FONT ].map do |font|
+        ascender = descender = nil
+        pdf.font(font, size: size) { ascender, descender = pdf.font.ascender, pdf.font.descender }
+        [ ascender, descender ]
+      end
+      [ height, metrics.transpose.sum(&:max) ].max
     end
   end
 end

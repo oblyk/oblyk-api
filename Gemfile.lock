@@ -346,6 +346,10 @@ GEM
     prawn (2.4.0)
       pdf-core (~> 0.9.0)
       ttfunk (~> 1.7)
+    prawn-emoji (7.0.0)
+      matrix (~> 0.4)
+      prawn (~> 2.4)
+      unicode-emoji (>= 4.1, < 5.0)
     prawn-svg (1.1.0)
       addressable (>= 2.10.0, < 3)
       css_parser (>= 1.17.1, < 4)
@@ -591,6 +595,7 @@ DEPENDENCIES
   oj
   paper_trail
   prawn
+  prawn-emoji
   prawn-svg
   pry-doc
   pry-rails

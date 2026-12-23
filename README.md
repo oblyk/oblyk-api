@@ -76,3 +76,11 @@ Crag.includes(:areas).ms_reindex!
 CragRoute.joins(:crag, :crag_sector).includes(:crag, :crag_sector).ms_reindex!
 Town.includes(:department).ms_reindex!
 ```
+
+## Credits
+
+- Color emoji on the gym labels (PDF): [Twemoji](https://github.com/jdecked/twemoji) graphics, copyright Twitter, Inc and other contributors, licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), provided by the [prawn-emoji](https://github.com/hidakatsuya/prawn-emoji) gem.
+- Place search: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, data available under the ODbL.
+- Gym label fonts: [Google Fonts](https://fonts.google.com), under the SIL Open Font License (see `vendor/fonts/gym_labels/*/OFL.txt`).
+- Route disc charts: inspired by [climbing_route_chart](https://github.com/hleroy/climbing_route_chart).
+- Bike access to crags: [VéloGrimpe](https://velogrimpe.fr).

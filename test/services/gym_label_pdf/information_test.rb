@@ -221,13 +221,39 @@ module GymLabelPdf
     end
 
     test "drops a block whose words cannot fit in the width" do
-      @pdf.stub(:height_of, ->(*, **) { raise Prawn::Errors::CannotFit }) do
+      @pdf.stub(:height_of_formatted, ->(*, **) { raise Prawn::Errors::CannotFit }) do
         assert_empty(information.send(:fitting_blocks).reject { |block, _height| block.single_line })
       end
     end
 
     test "skips a block that Prawn cannot lay out" do
       @pdf.stub(:text_box, ->(*, **) { raise Prawn::Errors::CannotFit }) { assert_nothing_raised { information.draw } }
+    end
+
+    test "draws whole emoji of the name and the description with every label font" do
+      route = { name: "Micron 🧗‍♀️", description: "<p>Voie ❤️‍🔥</p>" }.with_indifferent_access
+
+      GymLabelFont::FONTS.each_key do |ref|
+        @template.label_options = @template.label_options.deep_merge("information" => { "font_family" => ref.to_s })
+        drawn = []
+        draw_text = ->(text, _options) { drawn << text }
+        # Just high enough for the name and one line of description
+        small_box = Layout::Box.new(x: 0, y: 500, width: 176, height: 60)
+        @pdf.stub(:draw_text!, draw_text) { information(route, small_box).draw }
+
+        assert_includes drawn, "🧗‍♀️", ref
+        assert_includes drawn, "❤️‍🔥", ref
+      end
+    end
+
+    test "does not cut an emoji when shortening a name" do
+      route = { name: "👨‍👩‍👧" * 60 }.with_indifferent_access
+      drawn = []
+      draw_text = ->(text, _options) { drawn << text }
+      @pdf.stub(:draw_text!, draw_text) { information(route).draw }
+
+      assert_equal [ "👨‍👩‍👧" ], drawn.first.grapheme_clusters.uniq
+      assert_equal "…", drawn.last
     end
   end
 end

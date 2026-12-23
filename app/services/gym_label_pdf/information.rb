@@ -128,9 +128,9 @@ module GymLabelPdf
       if block.is_a?(StylesBlock)
         STYLE_ICON_SIZE
       elsif block.single_line
-        @pdf.font.height_at(block.size)
+        Fonts.line_height(@pdf, text_for(block), block.size)
       else
-        @pdf.height_of(text_for(block), inline_format: true, width: inner_width, size: block.size, style: style_for(block), leading: leading(block))
+        Fonts.height_of(@pdf, text_for(block), width: inner_width, size: block.size, style: style_for(block), leading: leading(block))
       end
     rescue Prawn::Errors::CannotFit
       # A word wider than the box: the block is treated as not fitting
@@ -148,8 +148,11 @@ module GymLabelPdf
     def draw_block(block, y, height)
       return draw_climbing_styles(block, y, height) if block.is_a?(StylesBlock)
 
+      text = text_for(block)
+      # Prawn applies the :style option to the label font only: the tag makes emoji bold too
+      text = "<b>#{text}</b>" if block.styles.include?(:bold) && Emoji.any?(@pdf, text)
       @pdf.text_box(
-        text_for(block),
+        text,
         at: [ @box.x + PADDING_X, y ],
         width: inner_width,
         height: height + 0.01,
@@ -188,7 +191,8 @@ module GymLabelPdf
     # Single line blocks hold plain text, other blocks hold Prawn inline format
     def text_for(block)
       text = Fonts.printable(@pdf, block.text)
-      block.single_line ? RichText.escape(ellipsize(text, block)) : text
+      text = RichText.escape(ellipsize(text, block)) if block.single_line
+      Emoji.tag(@pdf, text)
     end
 
     # Shortens a single line text with "…" to fit the width, like CSS text-overflow: ellipsis
@@ -196,12 +200,12 @@ module GymLabelPdf
       return text if text_width(text, block) <= inner_width
 
       shortened = text
-      shortened = shortened[0..-2] while shortened.present? && text_width("#{shortened.rstrip}#{ELLIPSIS}", block) > inner_width
+      shortened = shortened.grapheme_clusters[0..-2].join while shortened.present? && text_width("#{shortened.rstrip}#{ELLIPSIS}", block) > inner_width
       "#{shortened.rstrip}#{ELLIPSIS}"
     end
 
     def text_width(text, block)
-      @pdf.width_of(text, size: block.size, style: style_for(block))
+      Fonts.width_of(@pdf, text, size: block.size, style: style_for(block))
     end
 
     def style_for(block)

@@ -68,8 +68,39 @@ module GymLabelPdf
     test "removes characters the font cannot draw" do
       Fonts.register @pdf
 
-      assert_equal "Dalle à Léa \n ", Fonts.printable(@pdf, "Dalle à Léa 🧗\n ")
+      assert_equal "Dalle à Léa \n ", Fonts.printable(@pdf, "Dalle à Léa 漢\n ")
       assert_equal "", Fonts.printable(@pdf, nil)
+    end
+
+    test "keeps emoji that have an image, whole sequences included" do
+      Fonts.register @pdf
+
+      assert_equal "Micron 🎉", Fonts.printable(@pdf, "Micron 🎉")
+      assert_equal "🧗‍♀️ 👍🏽 🇫🇷 1️⃣", Fonts.printable(@pdf, "🧗‍♀️ 👍🏽 🇫🇷 1️⃣")
+    end
+
+    test "reduces an emoji sequence without image to its first emoji" do
+      Fonts.register @pdf
+
+      assert_equal "🧗", Fonts.printable(@pdf, "🧗‍🔥")
+    end
+
+    test "measures text with emoji" do
+      Fonts.register @pdf
+      text_width = @pdf.width_of("Micron ", size: 14)
+
+      assert_in_delta text_width, Fonts.width_of(@pdf, "Micron ", size: 14)
+      assert_in_delta text_width + (14 * 0.85), Fonts.width_of(@pdf, "Micron 🎉", size: 14)
+      assert_in_delta text_width + (14 * 0.85), Fonts.width_of(@pdf, "Micron 👨‍👩‍👧", size: 14, style: :normal)
+      assert_in_delta @pdf.font.height_at(14), Fonts.line_height(@pdf, "Micron", 14)
+    end
+
+    test "measures the height of a text without its tags" do
+      Fonts.register @pdf
+      line = @pdf.height_of("Voie", size: 14)
+
+      assert_in_delta line, Fonts.height_of(@pdf, "<b>Voie</b> <i>dure</i>", width: 80, size: 14)
+      assert_operator Fonts.height_of(@pdf, Emoji.tag(@pdf, "Voie 🎉"), width: 80, size: 14), :<, line * 1.5
     end
   end
 end

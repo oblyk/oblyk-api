@@ -109,7 +109,7 @@ module GymLabelPdf
     def text_height(html, style, default_size, width)
       height = 0
       @pdf.font(Fonts::DEFAULT) do
-        height = @pdf.height_of(printable(html), width: width, size: size(style, default_size), inline_format: true)
+        height = Fonts.height_of(@pdf, printable(html), width: width, size: size(style, default_size))
       end
       height
     rescue Prawn::Errors::CannotFit
@@ -118,7 +118,7 @@ module GymLabelPdf
 
     def printable(html)
       text = RichText.to_prawn(html)
-      @pdf.font(Fonts::DEFAULT) { text = Fonts.printable(@pdf, text) }
+      @pdf.font(Fonts::DEFAULT) { text = Emoji.tag(@pdf, Fonts.printable(@pdf, text)) }
       text
     end
 

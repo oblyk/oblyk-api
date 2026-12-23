@@ -102,7 +102,7 @@ module GymLabelPdf
 
       style = fragment[:styles].include?(:bold) ? :bold : :normal
       width = 0
-      @pdf.font(fragment[:font], style: style) { width = @pdf.width_of(fragment[:text], size: fragment[:size]) }
+      @pdf.font(fragment[:font]) { width = Fonts.width_of(@pdf, fragment[:text], size: fragment[:size], style: style) }
       width
     end
 
