@@ -5,6 +5,7 @@ module Api
     class GymRoutesController < ApiController
       include Gymable
       include ImageParamsConvert
+      include FilterParams
 
       skip_before_action :protected_by_session, only: %i[show index paginated ascents comments]
       skip_before_action :protected_by_gym_administrator, only: %i[show index paginated ascents comments]
@@ -86,7 +87,7 @@ module Api
         route_ids = params.fetch(:route_ids, nil)
         direction = params.fetch(:direction, "asc") == "asc" ? "ASC" : "DESC"
         dismounted = params.fetch(:dismounted, "false") == "true"
-        filters = parse_filters(params.fetch(:filters, []))
+        filters = filter_params
 
         routes = if @gym_space.present?
                    @gym_space.gym_routes
@@ -457,15 +458,6 @@ module Api
           :number_of_columns,
           gym_route_ids: %i[]
         )
-      end
-
-      def parse_filters(raw_filters)
-        Array.wrap(raw_filters).filter_map do |raw_filter|
-          filter = JSON.parse(raw_filter.to_s)
-          filter if filter.is_a?(Hash)
-        rescue JSON::ParserError
-          nil
-        end
       end
     end
   end

@@ -3,6 +3,8 @@
 module Api
   module Embedded
     class SprayWallRoutesController < EmbeddedController
+      include FilterParams
+
       before_action :set_gym
       before_action :set_spray_wall
 
@@ -10,7 +12,7 @@ module Api
         page = params.fetch(:page, 1)
         order_by = params.fetch(:order_by, nil)
         direction = params.fetch(:direction, "asc") == "asc" ? "ASC" : "DESC"
-        filters = parse_filters(params.fetch(:filters, []))
+        filters = filter_params
 
         spray_wall_routes = @spray_wall.spray_wall_routes
                                        .includes(:gym, :user, spray_wall: :gym, spray_wall_route_holds: :spray_wall_hold)
@@ -22,7 +24,7 @@ module Api
             spray_wall_routes = spray_wall_routes.where(user_id: filter["value"].to_s.to_i)
           elsif filter["type"] == "spray_wall_route_variants"
             spray_wall_routes = spray_wall_routes.where(spray_wall_route_parent_id: filter["value"].to_s.to_i)
-          elsif filter["type"] == "hide_spray_wall_route_variants" && filter["value"] == true
+          elsif filter["type"] == "hide_spray_wall_route_variants" && filter["value"].to_s == "true"
             spray_wall_routes = spray_wall_routes.where(spray_wall_route_parent_id: nil)
           elsif filter["type"] == "spray_wall_hold"
             spray_wall_routes = spray_wall_routes.where(
@@ -131,15 +133,6 @@ module Api
         @spray_wall = @gym.spray_walls.published.find_by id: params[:spray_wall_id]
 
         render json: { error: "Spray wall not found" }, status: :not_found unless @spray_wall
-      end
-
-      def parse_filters(raw_filters)
-        Array.wrap(raw_filters).filter_map do |raw_filter|
-          filter = JSON.parse(raw_filter.to_s)
-          filter if filter.is_a?(Hash)
-        rescue JSON::ParserError
-          nil
-        end
       end
     end
   end

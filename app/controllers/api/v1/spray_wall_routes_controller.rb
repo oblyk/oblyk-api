@@ -3,6 +3,8 @@
 module Api
   module V1
     class SprayWallRoutesController < ApiController
+      include FilterParams
+
       before_action :protected_by_session, except: %i[index show available_filters comments]
       before_action :set_current_user, only: %i[index show]
       before_action :set_gym
@@ -15,7 +17,7 @@ module Api
         order_by = params.fetch(:order_by, nil)
         direction = params.fetch(:direction, "asc") == "asc" ? "ASC" : "DESC"
         page = params.fetch(:page, 1).to_i
-        filters = parse_filters(params.fetch(:filters, []))
+        filters = filter_params
 
         routes = @spray_wall.spray_wall_routes.includes(:gym, :spray_wall, :my_ascents, spray_wall_route_holds: :spray_wall_hold)
 
@@ -26,7 +28,7 @@ module Api
             routes = routes.where(user_id: filter["value"].to_i)
           elsif filter["type"] == "spray_wall_route_variants"
             routes = routes.where(spray_wall_route_parent_id: filter["value"].to_i)
-          elsif filter["type"] == "hide_spray_wall_route_variants" && filter["value"] == true
+          elsif filter["type"] == "hide_spray_wall_route_variants" && filter["value"].to_s == "true"
             routes = routes.where(spray_wall_route_parent_id: nil)
           elsif filter["type"] == "spray_wall_hold"
             routes = routes.where(
@@ -250,15 +252,6 @@ module Api
 
       def protected_by_owner
         forbidden if @current_user.id != @spray_wall_route.user_id
-      end
-
-      def parse_filters(raw_filters)
-        Array.wrap(raw_filters).filter_map do |raw_filter|
-          filter = JSON.parse(raw_filter.to_s)
-          filter if filter.is_a?(Hash)
-        rescue JSON::ParserError
-          nil
-        end
       end
     end
   end

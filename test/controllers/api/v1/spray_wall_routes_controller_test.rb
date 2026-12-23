@@ -65,6 +65,43 @@ module Api
         assert_equal [ @route_two.id, @route_one.id ], data_ids
       end
 
+      test "should filter index with Rails notation" do
+        @route_two.update_column(:spray_wall_route_parent_id, @route_one.id)
+
+        {
+          { type: "style", value: "dynamic" } => @route_two,
+          { type: "user", value: users(:normal_user).id } => @route_one,
+          { type: "spray_wall_route_variants", value: @route_one.id } => @route_two,
+          { type: "hide_spray_wall_route_variants", value: true } => @route_one,
+          { type: "spray_wall_hold", value: spray_wall_holds(:hold_three).id } => @route_two
+        }.each do |filter, expected_route|
+          get index_url, params: { filters: { "0" => filter } }, headers: @public_headers
+
+          assert_response :success
+          assert_equal [ expected_route.id ], data_ids, filter[:type]
+        end
+      end
+
+      test "should combine filters with Rails notation" do
+        filters = {
+          "0" => { type: "user", value: users(:normal_user).id },
+          "1" => { type: "spray_wall_hold", value: spray_wall_holds(:hold_three).id }
+        }
+        get index_url, params: { filters: filters }, headers: @public_headers
+
+        assert_response :success
+        assert_empty data_ids
+      end
+
+      test "should not fail on malformed filters with Rails notation" do
+        [ { foo: "bar" }, { "0" => { type: "unknown", value: "1" } }, { "0" => { value: { id: 1 } } } ].each do |filters|
+          get index_url, params: { filters: filters }, headers: @public_headers
+
+          assert_response :success
+          assert_equal 2, data_ids.size
+        end
+      end
+
       test "should accept every order_by" do
         %w[opened_at difficulty ascents_count likes_count comments_count unknown].each do |order_by|
           get_index(order_by: order_by)

@@ -306,6 +306,26 @@ module Api
         assert(json.none? { |r| r["id"] == @gym_route.id })
       end
 
+      test "should get paginated with filters in Rails notation" do
+        other_sector = GymSector.create!(
+          name: "Rails notation sector",
+          gym_space: @gym_space,
+          climbing_type: "bouldering",
+          height: 4
+        )
+        url = paginated_api_v1_gym_gym_space_gym_routes_url(gym_id: @gym.id, gym_space_id: @gym_space.id)
+
+        get url, params: { filters: { "0" => { type: "sector", value: @gym_sector.id } } }, headers: @headers
+
+        assert_response :success
+        assert_includes response.parsed_body.pluck("id"), @gym_route.id
+
+        get url, params: { filters: { "0" => { type: "sector", value: other_sector.id } } }, headers: @headers
+
+        assert_response :success
+        assert_empty response.parsed_body
+      end
+
       test "should get paginated with various order_by" do
         gym_level = gym_levels(:one)
         gym_level.update!(levels: [
