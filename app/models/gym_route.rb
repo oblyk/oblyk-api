@@ -117,6 +117,26 @@ class GymRoute < ApplicationRecord
     gym.gym_levels.find { |level| level[:climbing_type] == climbing_type }&.grade_system
   end
 
+  # Position of the route's level in the given level colors (the gym's current levels).
+  # A gym can change its levels while routes are still on the wall, so level_index alone may point to another level.
+  # Returns nil if the route's level no longer exists.
+  def level_index_in(level_colors)
+    return if level_index.nil?
+
+    known_index = level_index.between?(0, level_colors.size - 1)
+    return (level_index if known_index) if level_color.blank?
+
+    colors = level_colors.map { |color| color.to_s.downcase }
+    color = level_color.downcase
+    return level_index if known_index && colors[level_index] == color
+
+    index_by_color = colors.index(color)
+    return index_by_color if index_by_color
+
+    # Same number of levels: the gym has probably only changed the color of the level
+    level_index if known_index && level_length == level_colors.size
+  end
+
   def mounted?
     dismounted_at.blank?
   end

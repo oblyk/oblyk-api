@@ -135,6 +135,46 @@ module Api
         assert json_response.none? { |score| score["user"]["id"] == user.id }, "User (45yo) should not be in U6 category"
       end
 
+      test "should get ascent scores when route level no longer exists in gym levels" do
+        ascent = ascent_gym_routes(:gym_ascent_one)
+        ascent.gym_route.update_columns(level_index: 1, level_length: 2, level_color: "#1a1a1a", points: 100, dismounted_at: nil)
+        gym_levels(:one).update_columns(grade_system: nil)
+
+        get ascent_scores_api_v1_gym_url(@gym.id), params: { climbing_type: "bouldering", gender: "all", age: "all" }, headers: @public_headers
+
+        assert_response :success
+        score = response.parsed_body.find { |user_score| user_score["user"]["id"] == ascent.user_id }
+
+        assert_equal 100, score["points"]
+        assert_equal [ 0 ], score["charts"]["bouldering"]["data"]
+      end
+
+      test "should count ascent in chart when route level exists in gym levels" do
+        ascent = ascent_gym_routes(:gym_ascent_one)
+        ascent.gym_route.update_columns(level_index: 0, dismounted_at: nil)
+        gym_levels(:one).update_columns(grade_system: nil)
+
+        get ascent_scores_api_v1_gym_url(@gym.id), params: { climbing_type: "bouldering" }, headers: @public_headers
+
+        assert_response :success
+        score = response.parsed_body.find { |user_score| user_score["user"]["id"] == ascent.user_id }
+
+        assert_equal [ 1 ], score["charts"]["bouldering"]["data"]
+      end
+
+      test "should count ascent in the level of the same color when gym has removed its first level" do
+        ascent = ascent_gym_routes(:gym_ascent_one)
+        ascent.gym_route.update_columns(level_index: 1, level_length: 3, level_color: "#ffcc00", dismounted_at: nil)
+        gym_levels(:one).update_columns(grade_system: nil, levels: [ { order: 0, color: "#ffcc00" }, { order: 1, color: "#2ca02c" } ])
+
+        get ascent_scores_api_v1_gym_url(@gym.id), params: { climbing_type: "bouldering" }, headers: @public_headers
+
+        assert_response :success
+        score = response.parsed_body.find { |user_score| user_score["user"]["id"] == ascent.user_id }
+
+        assert_equal [ 1, 0 ], score["charts"]["bouldering"]["data"]
+      end
+
       test "should get routes count" do
         get routes_count_api_v1_gym_url(@gym.id), headers: @user_headers
 

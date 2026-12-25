@@ -149,4 +149,48 @@ class GymRouteTest < ActiveSupport::TestCase
     assert_equal expected_path, @gym_route.route_app_path
     assert_equal expected_path, @gym_route.summary_to_json[:route_app_path]
   end
+
+  test "level_index_in keeps level_index when the color matches" do
+    @gym_route.assign_attributes(level_index: 1, level_length: 3, level_color: "#2CA02C")
+
+    assert_equal 1, @gym_route.level_index_in(%w[#ffcc00 #2ca02c #0055d4])
+  end
+
+  test "level_index_in keeps level_index when several levels have the same color" do
+    @gym_route.assign_attributes(level_index: 1, level_length: 2, level_color: "#ffcc00")
+
+    assert_equal 1, @gym_route.level_index_in(%w[#ffcc00 #ffcc00])
+  end
+
+  test "level_index_in finds the level by color when levels have shifted" do
+    @gym_route.assign_attributes(level_index: 2, level_length: 3, level_color: "#2ca02c")
+
+    assert_equal 1, @gym_route.level_index_in(%w[#ffcc00 #2ca02c])
+  end
+
+  test "level_index_in keeps level_index when only the color of the level has changed" do
+    @gym_route.assign_attributes(level_index: 1, level_length: 2, level_color: "#00ff00")
+
+    assert_equal 1, @gym_route.level_index_in(%w[#ffcc00 #2ca02c])
+  end
+
+  test "level_index_in is nil when the level no longer exists" do
+    @gym_route.assign_attributes(level_index: 1, level_length: 3, level_color: "#1a1a1a")
+
+    assert_nil @gym_route.level_index_in(%w[#ffcc00 #2ca02c])
+    assert_nil @gym_route.level_index_in([])
+  end
+
+  test "level_index_in is nil without level_index" do
+    @gym_route.assign_attributes(level_index: nil, level_color: "#ffcc00")
+
+    assert_nil @gym_route.level_index_in(%w[#ffcc00])
+  end
+
+  test "level_index_in uses level_index when the route has no color" do
+    @gym_route.assign_attributes(level_index: 1, level_length: nil, level_color: nil)
+
+    assert_equal 1, @gym_route.level_index_in(%w[#ffcc00 #2ca02c])
+    assert_nil @gym_route.level_index_in(%w[#ffcc00])
+  end
 end

@@ -207,13 +207,16 @@ module Api
 
                           ((ascent.gym_route.min_grade_value - (chart_templates[climbing_type][:min] || 0)) / 2).to_i
                         elsif chart_templates[climbing_type][:have_levels]
-                          ascent.gym_route.level_index
+                          ascent.gym_route.level_index_in(chart_templates[climbing_type][:colors])
                         else
                           next if chart_templates[climbing_type][:grade_system].blank?
 
                           Grade.range_values(chart_templates[climbing_type][:grade_system].to_sym).find_index(ascent.gym_route.min_grade_value - 1)
                         end
-          scores[user_key][:charts][climbing_type][:data][grade_value] += 1 if grade_value.present?
+
+          # The route's grade can be outside the chart
+          chart_data = scores[user_key][:charts][climbing_type][:data]
+          chart_data[grade_value] += 1 if grade_value&.between?(0, chart_data.size - 1)
         end
 
         scores = scores.map(&:last)
