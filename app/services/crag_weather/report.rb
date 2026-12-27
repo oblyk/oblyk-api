@@ -2,7 +2,7 @@
 
 module CragWeather
   # Weather report of a crag or a crag sector: one summary per checked face,
-  # plus the best one with its hourly detail. rain and sun are not scored,
+  # plus the best one (see ranking_key) with its hourly detail. rain and sun are not scored,
   # only passed through for display.
   module Report
     module_function
@@ -21,9 +21,7 @@ module CragWeather
       scoring = { rock_class: rock_class, now: now, horizon_hours: horizon_hours }
 
       faces = checked.map { |orientation| Summary.for_face(forecast, orientation: orientation, **scoring) }
-      # max_by keeps the first maximum: ties (and faces without score) go to
-      # the first face in Orientation::ALL order
-      best_index = faces.each_index.max_by { |index| faces[index][:score] || -Float::INFINITY }
+      best_index = faces.each_index.max_by { |index| ranking_key(faces[index], index) }
       best_orientation = best_index && checked[best_index]
       best = best_index ? faces[best_index] : Summary.for_face(forecast, orientation: nil, **scoring)
       days = Summary.days(Summary.score_slots(forecast, orientation: best_orientation, **scoring))
@@ -42,8 +40,16 @@ module CragWeather
       }
     end
 
+    # Most good hours first, then the best mean score, then the best score,
+    # then the first face in Orientation::ALL order. Faces without score come last.
+    #
+    # @return [Array] comparable key, the greatest one is the best face
+    def ranking_key(face, index)
+      [ face[:good_hours], face[:mean_score] || -Float::INFINITY, face[:score] || -Float::INFINITY, -index ]
+    end
+
     def rounded(face)
-      face.merge(score: face[:score]&.round(2))
+      face.merge(score: face[:score]&.round(2), mean_score: face[:mean_score]&.round(2))
     end
   end
 end

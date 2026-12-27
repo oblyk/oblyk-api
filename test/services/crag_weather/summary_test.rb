@@ -21,6 +21,8 @@ module CragWeather
 
       assert_nil summary[:level]
       assert_nil summary[:score]
+      assert_nil summary[:mean_score]
+      assert_equal 0, summary[:good_hours]
       assert_nil summary[:next_good_window]
     end
 
@@ -52,6 +54,24 @@ module CragWeather
       slots = [ slot("2026-06-16", 14), slot("2026-06-16", 15, precipitation: 1.0) ]
 
       assert_operator summarize(forecast(slots), :south)[:score], :>=, 6.0
+    end
+
+    test "good hours count the good slots and mean score averages every slot" do
+      # south face: 8.5 at 20°C, 10 at 4°C, 5.5 at -2°C (ok)
+      slots = [ slot("2026-06-16", 14, temperature: 20.0), slot("2026-06-16", 15, temperature: 4.0), slot("2026-06-16", 16, temperature: -2.0) ]
+      summary = summarize(forecast(slots), :south)
+
+      assert_equal 2, summary[:good_hours]
+      assert_in_delta 8.0, summary[:mean_score]
+      assert_in_delta 10.0, summary[:score]
+    end
+
+    test "night and past slots are left out of good hours and mean score" do
+      slots = [ slot("2026-06-15", 11), slot("2026-06-16", 6, temperature: -2.0), slot("2026-06-16", 14) ]
+      summary = summarize(forecast(slots), :south)
+
+      assert_equal 1, summary[:good_hours]
+      assert_in_delta summary[:score], summary[:mean_score]
     end
 
     test "only bad slots make the summary bad" do

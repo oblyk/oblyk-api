@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module CragWeather
-  # Best score and first good window of one face over the next daylight hours.
+  # Best score, good hours, mean score and first good window of one face over
+  # the next daylight hours.
   #
   # Dates and hours are wall-clock times in the forecast timezone
   # (Forecast#local_time), never the Open-Meteo labels, which ignore DST.
@@ -17,16 +18,22 @@ module CragWeather
     # @param [Symbol, nil] orientation nil when the face is unknown
     # @param [Time] now
     # @param [Integer] horizon_hours
-    # @return [Hash] { orientation:, score:, level:, next_good_window: };
-    #   score and level are nil when no slot can be scored
+    # @return [Hash] { orientation:, score:, level:, good_hours:, mean_score:, next_good_window: };
+    #   score, level and mean_score are nil when no slot can be scored.
+    #   score is the best slot, which saturates at the maximum as soon as one
+    #   slot is perfect: good_hours (count of good slots) and mean_score tell
+    #   faces apart.
     def for_face(forecast, rock_class:, orientation:, now:, horizon_hours: HORIZON_HOURS)
       scored = score_slots(forecast, rock_class: rock_class, orientation: orientation, now: now, horizon_hours: horizon_hours)
-      best_score = scored.map { |_slot, score, _local| score }.max
+      scores = scored.map { |_slot, score, _local| score }
+      best_score = scores.max
 
       {
         orientation: orientation&.to_s,
         score: best_score,
         level: best_score && Scoring.level(best_score),
+        good_hours: scores.count { |score| score >= ScoreWeights::THRESHOLD_GOOD },
+        mean_score: scores.empty? ? nil : scores.sum / scores.size,
         next_good_window: first_good_window(scored)
       }
     end

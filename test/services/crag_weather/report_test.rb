@@ -25,6 +25,51 @@ module CragWeather
       assert_equal "east", report[:best][:orientation]
     end
 
+    test "faces carry their good hours and mean score" do
+      # north: 10 then 3.5 (0°C under its threshold), south: 8.5 twice
+      report = build([ slot(temperature: 20.0), slot(hour: 15, temperature: 0.0) ], orientations: %i[south north])
+
+      assert_equal([ 1, 2 ], report[:faces].pluck(:good_hours))
+      assert_equal([ 6.75, 8.5 ], report[:faces].pluck(:mean_score))
+      assert_equal 2, report[:best][:good_hours]
+      assert_in_delta 8.5, report[:best][:mean_score]
+    end
+
+    test "the most good hours wins over the best score" do
+      # north: 10 then 3.5 twice (1 good hour), south: 8.5 three times (3 good hours)
+      slots = [ slot(temperature: 20.0), slot(hour: 15, temperature: 0.0), slot(hour: 16, temperature: 0.0) ]
+      report = build(slots, orientations: %i[south north])
+
+      assert_in_delta 10.0, report[:faces][0][:score]
+      assert_equal "south", report[:best][:orientation]
+      assert_equal 3, report[:best][:good_hours]
+    end
+
+    test "the best mean score breaks a tie on good hours" do
+      # north: 10 then 2.5 (mean 6.25), south: 8.5 then 5.5 (mean 7): 1 good hour each
+      report = build([ slot(temperature: 20.0), slot(hour: 15, temperature: -2.0) ], orientations: %i[south north])
+
+      assert_equal([ 1, 1 ], report[:faces].pluck(:good_hours))
+      assert_equal "south", report[:best][:orientation]
+      assert_in_delta 7.0, report[:best][:mean_score]
+    end
+
+    test "ranking: good hours, then mean score, then score, then compass order" do
+      face = { good_hours: 2, mean_score: 7.0, score: 9.0 }
+
+      assert_ranks_above Report.ranking_key(face.merge(good_hours: 3, mean_score: 6.0, score: 6.0), 1), Report.ranking_key(face, 0)
+      assert_ranks_above Report.ranking_key(face.merge(mean_score: 7.5, score: 8.0), 1), Report.ranking_key(face, 0)
+      assert_ranks_above Report.ranking_key(face.merge(score: 9.5), 1), Report.ranking_key(face, 0)
+      assert_ranks_above Report.ranking_key(face, 0), Report.ranking_key(face, 1)
+    end
+
+    test "a face without slot ranks after a scored one" do
+      unscored = { good_hours: 0, mean_score: nil, score: nil }
+      scored = { good_hours: 0, mean_score: 2.0, score: 3.0 }
+
+      assert_ranks_above Report.ranking_key(scored, 1), Report.ranking_key(unscored, 0)
+    end
+
     test "unknown orientations are ignored" do
       report = build([ slot ], orientations: %i[up south])
 
@@ -81,6 +126,7 @@ module CragWeather
 
       assert_in_delta 6.33, report[:best][:score], 1e-12
       assert_in_delta 6.33, report[:faces][0][:score], 1e-12
+      assert_in_delta 6.33, report[:best][:mean_score], 1e-12
     end
 
     test "the best face carries its hourly detail" do
@@ -107,11 +153,17 @@ module CragWeather
       assert_equal "east", report[:best][:orientation]
       assert_nil report[:best][:score]
       assert_nil report[:best][:level]
+      assert_nil report[:best][:mean_score]
+      assert_equal 0, report[:best][:good_hours]
       assert_empty report[:best][:days]
-      assert(report[:faces].all? { |face| face[:score].nil? && face[:level].nil? })
+      assert(report[:faces].all? { |face| face[:score].nil? && face[:level].nil? && face[:mean_score].nil? })
     end
 
     private
+
+    def assert_ranks_above(key, other)
+      assert_equal 1, key <=> other, "expected #{key} to rank above #{other}"
+    end
 
     def build(slots, orientations: %i[south], rocks: %w[limestone], rain: nil, sun: nil)
       forecast = Forecast.new(slots: slots, timezone: "Europe/Paris", timezone_abbreviation: "CEST", utc_offset_seconds: 7200, elevation: nil)
