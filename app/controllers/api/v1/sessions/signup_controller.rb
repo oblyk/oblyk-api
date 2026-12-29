@@ -45,7 +45,8 @@ module Api
             :description,
             :public_profile,
             :public_outdoor_ascents,
-            :public_indoor_ascents
+            :public_indoor_ascents,
+            :language
           )
         end
       end

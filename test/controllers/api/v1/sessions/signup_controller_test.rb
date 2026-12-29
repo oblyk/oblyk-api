@@ -32,6 +32,27 @@ module Api
           assert_not_nil json_response["refresh_token"]
         end
 
+        test "should sign up with a language" do
+          post api_v1_sessions_sign_up_url,
+               params: @user_params.merge(language: "en"),
+               headers: @headers,
+               as: :json
+
+          assert_response :created
+          assert_equal "en", User.find_by(email: @user_params[:email]).language
+        end
+
+        test "should not sign up with an unknown language" do
+          assert_no_difference "User.count" do
+            post api_v1_sessions_sign_up_url,
+                 params: @user_params.merge(language: "xx"),
+                 headers: @headers,
+                 as: :json
+          end
+
+          assert_response :unprocessable_content
+        end
+
         test "should sign up and subscribe to newsletter" do
           assert_difference [ "User.count", "Subscribe.count" ], 1 do
             post api_v1_sessions_sign_up_url,
