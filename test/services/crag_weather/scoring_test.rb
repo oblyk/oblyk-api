@@ -5,8 +5,8 @@ require "test_helper"
 module CragWeather
   class ScoringTest < ActiveSupport::TestCase
     test "level thresholds" do
-      assert_equal Scoring::GOOD, Scoring.level(6.0)
-      assert_equal Scoring::OK, Scoring.level(5.99)
+      assert_equal Scoring::GOOD, Scoring.level(7.0)
+      assert_equal Scoring::OK, Scoring.level(6.99)
       assert_equal Scoring::OK, Scoring.level(4.0)
       assert_equal Scoring::BAD, Scoring.level(3.99)
     end

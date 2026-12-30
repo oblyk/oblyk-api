@@ -204,16 +204,16 @@ module CragWeather
 
     # Recent rain x wind exposure
 
-    test "recent rain with a strong facing wind dries actively, good" do
+    test "recent rain with a strong facing wind cancels the penalty, but wet rock stays ok" do
       slots = [ slot("2026-06-16", 14, recent_rain_6h: 2.0, wind_direction: 180.0, wind_speed: 20.0) ]
 
-      assert_equal Scoring::GOOD, summarize(forecast(slots), :south, RockClass::FAST)[:level]
+      assert_equal Scoring::OK, summarize(forecast(slots), :south, RockClass::FAST)[:level]
     end
 
-    test "light recent rain on fast drying rock dries enough, good" do
+    test "light recent rain on fast drying rock: soft penalty, ok but not good" do
       slots = [ slot("2026-06-16", 14, recent_rain_6h: 2.0, wind_direction: 180.0, wind_speed: 10.0) ]
 
-      assert_equal Scoring::GOOD, summarize(forecast(slots), :south, RockClass::FAST)[:level]
+      assert_equal Scoring::OK, summarize(forecast(slots), :south, RockClass::FAST)[:level]
     end
 
     test "recent rain on slow drying rock is bad" do

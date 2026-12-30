@@ -75,7 +75,7 @@ module CragWeather
     WMO_HEAVY_RAIN_PENALTY = -3.0
 
     # Level thresholds
-    THRESHOLD_GOOD = 6.0
+    THRESHOLD_GOOD = 7.0
     THRESHOLD_OK = 4.0
 
     SCORE_MIN = 0.0
