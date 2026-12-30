@@ -7,8 +7,14 @@ module CragWeather
   # Dates and hours are wall-clock times in the forecast timezone
   # (Forecast#local_time), never the Open-Meteo labels, which ignore DST.
   module Summary
-    DAY_FIRST_HOUR = 7
-    DAY_LAST_HOUR = 20
+    # A slot counts as daylight when at least this much of its hour lies
+    # between sunrise and sunset: civil twilight lights the rest of the hour,
+    # and the winter sunrise hour (sunrise at 8h06, 8h slot kept) is not lost.
+    MIN_DAYLIGHT_MINUTES_PER_SLOT = 30
+    # Daylight hours of a date without sunrise and sunset: slots starting
+    # between these local hours, both included.
+    FALLBACK_FIRST_HOUR = 7
+    FALLBACK_LAST_HOUR = 20
     HORIZON_HOURS = 72
 
     module_function
@@ -34,7 +40,7 @@ module CragWeather
         level: best_score && Scoring.level(best_score),
         good_hours: scores.count { |score| score >= ScoreWeights::THRESHOLD_GOOD },
         mean_score: scores.empty? ? nil : scores.sum / scores.size,
-        next_good_window: first_good_window(scored)
+        next_good_window: first_good_window(scored, forecast)
       }
     end
 
@@ -46,8 +52,8 @@ module CragWeather
       end
     end
 
-    # Complete slots strictly after now and before now + horizon_hours,
-    # starting between DAY_FIRST_HOUR and DAY_LAST_HOUR local time.
+    # Complete daylight slots (see daylight_slot?) strictly after now and
+    # before now + horizon_hours.
     #
     # @return [Array<Array(CragWeather::Slot, ActiveSupport::TimeWithZone)>]
     def upcoming_daylight_slots(forecast, now, horizon_hours)
@@ -59,8 +65,20 @@ module CragWeather
         next unless starts_at > now && starts_at < cutoff
 
         local = forecast.local_time(slot)
-        [ slot, local ] if local.hour.between?(DAY_FIRST_HOUR, DAY_LAST_HOUR)
+        [ slot, local ] if daylight_slot?(forecast, slot, local)
       end
+    end
+
+    # At least MIN_DAYLIGHT_MINUTES_PER_SLOT of the slot hour between sunrise
+    # and sunset; between FALLBACK_FIRST_HOUR and FALLBACK_LAST_HOUR local time
+    # when the date has no sunrise and sunset.
+    def daylight_slot?(forecast, slot, local)
+      sun = forecast.daylight[local.to_date.iso8601]
+      return local.hour.between?(FALLBACK_FIRST_HOUR, FALLBACK_LAST_HOUR) if sun.nil?
+
+      starts_at = forecast.starts_at(slot)
+      overlap = [ starts_at + 3600, sun[:sunset] ].min - [ starts_at, sun[:sunrise] ].max
+      overlap >= MIN_DAYLIGHT_MINUTES_PER_SLOT * 60
     end
 
     # One entry per local date, hourly values as parallel arrays (Open-Meteo
@@ -95,8 +113,12 @@ module CragWeather
     # 20h and 7h the next day are neighbours in the list: a window is only
     # extended to the next local hour of the same date, never across the night.
     #
-    # @return [Hash, nil] { date:, start_hour:, end_hour: } (end_hour exclusive)
-    def first_good_window(scored)
+    # sunrise and sunset (ISO 8601, forecast timezone, nil when unknown) let a
+    # client show the real end of a window that runs past sunset (16h-17h32):
+    # a slot is kept with only MIN_DAYLIGHT_MINUTES_PER_SLOT of daylight.
+    #
+    # @return [Hash, nil] { date:, start_hour:, end_hour:, sunrise:, sunset: } (end_hour exclusive)
+    def first_good_window(scored, forecast)
       window = nil
       scored.each do |_slot, score, local|
         good = score >= ScoreWeights::THRESHOLD_GOOD
@@ -110,7 +132,15 @@ module CragWeather
       end
       return if window.nil?
 
-      { date: window.first.to_date.iso8601, start_hour: window.first.hour, end_hour: window.last.hour + 1 }
+      date = window.first.to_date.iso8601
+      sun = forecast.daylight[date]
+      {
+        date: date,
+        start_hour: window.first.hour,
+        end_hour: window.last.hour + 1,
+        sunrise: sun && forecast.to_local(sun[:sunrise]).iso8601,
+        sunset: sun && forecast.to_local(sun[:sunset]).iso8601
+      }
     end
   end
 end

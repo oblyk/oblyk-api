@@ -563,7 +563,10 @@ module Api
         assert_equal "south_east", best["orientation"]
         assert_in_delta 10.0, best["score"]
         assert_equal "good", best["level"]
-        assert_equal({ "date" => "2026-06-15", "start_hour" => 13, "end_hour" => 21 }, best["next_good_window"])
+        assert_equal(
+          { "date" => "2026-06-15", "start_hour" => 13, "end_hour" => 21, "sunrise" => "2026-06-15T06:45:00+02:00", "sunset" => "2026-06-15T21:15:00+02:00" },
+          best["next_good_window"]
+        )
         assert_equal %w[2026-06-15 2026-06-16 2026-06-17 2026-06-18], best["days"].pluck("date")
         assert_equal (13..20).to_a, best["days"][0]["hours"]
         assert_equal (7..11).to_a, best["days"][3]["hours"]

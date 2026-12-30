@@ -43,6 +43,7 @@ class OpenMeteoApiTest < ActiveSupport::TestCase
         latitude: 45.123,
         longitude: 5.456,
         hourly: "temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,precipitation_probability,weather_code",
+        daily: "sunrise,sunset",
         forecast_days: 4,
         past_days: 2,
         timezone: "auto"

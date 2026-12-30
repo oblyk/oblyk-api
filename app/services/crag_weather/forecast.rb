@@ -6,7 +6,15 @@ module CragWeather
   # utc_offset_seconds is the offset valid when Open-Meteo answered, applied
   # to the whole series: the time strings ignore DST changes within the range,
   # so the wall-clock time of a slot is given by local_time, not by its label.
-  Forecast = Data.define(:slots, :timezone, :timezone_abbreviation, :utc_offset_seconds, :elevation) do
+  #
+  # daylight maps a local date ("2026-12-30") to its sunrise and sunset as UTC
+  # Times ({ sunrise:, sunset: }); a date is absent when Open-Meteo gave no
+  # usable value for it.
+  Forecast = Data.define(:slots, :timezone, :timezone_abbreviation, :utc_offset_seconds, :elevation, :daylight) do
+    def initialize(slots:, timezone:, timezone_abbreviation:, utc_offset_seconds:, elevation:, daylight: {})
+      super
+    end
+
     # @param [Hash] json parsed Open-Meteo /v1/forecast response (string keys)
     # @return [CragWeather::Forecast]
     def self.from_open_meteo(json)
@@ -44,13 +52,44 @@ module CragWeather
         )
       end
 
+      utc_offset_seconds = json["utc_offset_seconds"].to_i
       new(
         slots: slots,
         timezone: json["timezone"],
         timezone_abbreviation: json["timezone_abbreviation"],
-        utc_offset_seconds: json["utc_offset_seconds"].to_i,
-        elevation: json["elevation"]
+        utc_offset_seconds: utc_offset_seconds,
+        elevation: json["elevation"],
+        daylight: daylight_from_open_meteo(json["daily"], utc_offset_seconds)
       )
+    end
+
+    # Sunrise and sunset per local date. Labels carry the response offset, like
+    # the hourly ones. A date whose sunrise or sunset is missing, unreadable or
+    # not in order is left out: its slots fall back on the fixed daylight hours.
+    #
+    # @return [Hash{String => Hash}] date => { sunrise:, sunset: } (UTC Times)
+    def self.daylight_from_open_meteo(daily, utc_offset_seconds)
+      return {} unless daily.is_a?(Hash)
+
+      sunrises = Array(daily["sunrise"])
+      sunsets = Array(daily["sunset"])
+      Array(daily["time"]).each_with_index.each_with_object({}) do |(date, index), daylight|
+        sunrise = label_to_utc(sunrises[index], utc_offset_seconds)
+        sunset = label_to_utc(sunsets[index], utc_offset_seconds)
+        next if date.nil? || sunrise.nil? || sunset.nil? || sunset <= sunrise
+
+        daylight[date] = { sunrise: sunrise, sunset: sunset }
+      end
+    end
+
+    # "2026-12-30T08:06" (offset of the response) to a UTC Time, nil when unreadable.
+    def self.label_to_utc(label, utc_offset_seconds)
+      match = /\A(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.match(label.to_s)
+      return if match.nil?
+
+      Time.utc(*match.captures.map(&:to_i)) - utc_offset_seconds
+    rescue ArgumentError
+      nil
     end
 
     # Sum of the precipitation of the `hours` slots before index.
@@ -68,8 +107,14 @@ module CragWeather
     # Wall-clock start of a slot in the forecast timezone, DST included
     # (ActiveSupport); the fixed response offset when the timezone is unknown.
     def local_time(slot)
+      to_local(starts_at(slot))
+    end
+
+    # A UTC Time in the forecast timezone, DST included; the fixed response
+    # offset when the timezone is unknown.
+    def to_local(time)
       zone = timezone && ActiveSupport::TimeZone[timezone]
-      zone ? starts_at(slot).in_time_zone(zone) : starts_at(slot).getlocal(utc_offset_seconds)
+      zone ? time.in_time_zone(zone) : time.getlocal(utc_offset_seconds)
     end
   end
 end

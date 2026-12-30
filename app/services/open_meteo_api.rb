@@ -10,6 +10,8 @@ class OpenMeteoApi
     precipitation_probability
     weather_code
   ].freeze
+  # Sunrise and sunset bound the daylight slots (CragWeather::Summary).
+  DAILY_VARIABLES = %w[sunrise sunset].freeze
   # 4 forecast days cover the 72 h horizon whatever the current hour;
   # 2 past days feed the 24 h recent rain lookback of the first slots.
   FORECAST_DAYS = 4
@@ -41,6 +43,7 @@ class OpenMeteoApi
       latitude: latitude.to_f,
       longitude: longitude.to_f,
       hourly: HOURLY_VARIABLES.join(","),
+      daily: DAILY_VARIABLES.join(","),
       forecast_days: FORECAST_DAYS,
       past_days: PAST_DAYS,
       timezone: "auto"

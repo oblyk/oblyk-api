@@ -446,7 +446,7 @@ module CragWeather
       # After it, Paris 7h to 20h are the slots labelled 08h to 21h
       assert_equal (7..20).to_a, days["2026-10-26"][:hours]
       assert_equal (8..21).map(&:to_f), days["2026-10-26"][:temperature]
-      assert_equal({ date: "2026-10-26", start_hour: 7, end_hour: 21 }, Summary.for_face(forecast, rock_class: RockClass::FAST, orientation: nil, now: now)[:next_good_window])
+      assert_equal({ date: "2026-10-26", start_hour: 7, end_hour: 21, sunrise: nil, sunset: nil }, Summary.for_face(forecast, rock_class: RockClass::FAST, orientation: nil, now: now)[:next_good_window])
     end
 
     private

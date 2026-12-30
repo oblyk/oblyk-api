@@ -16,7 +16,7 @@ module CragWeather
       assert_equal "north", report[:best][:orientation]
       assert_in_delta 10.0, report[:best][:score]
       assert_equal "good", report[:best][:level]
-      assert_equal({ date: "2026-06-16", start_hour: 14, end_hour: 15 }, report[:best][:next_good_window])
+      assert_equal({ date: "2026-06-16", start_hour: 14, end_hour: 15, sunrise: nil, sunset: nil }, report[:best][:next_good_window])
     end
 
     test "best face goes to the first face in compass order on a tie" do
