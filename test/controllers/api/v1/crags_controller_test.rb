@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/open_meteo_helper"
 
 module Api
   module V1
     class CragsControllerTest < ActionDispatch::IntegrationTest
+      include OpenMeteoHelper
+
       setup do
         @crag = crags(:rocher_des_aures)
         @user_headers = api_headers(user: :normal_user)
@@ -562,6 +565,68 @@ module Api
         json_response = response.parsed_body
 
         assert json_response.key?("route_count")
+      end
+
+      test "should get crag weather" do
+        travel_to Time.utc(2026, 6, 15, 10) # Paris 12h
+        # 2 mm at 9h on 16/06: bad slot, then wet limestone for the next 24 h
+        response_json = open_meteo_response(
+          dates: Date.new(2026, 6, 13)..Date.new(2026, 6, 18),
+          precipitation: ->(time) { time == "2026-06-16T09:00" ? 2.0 : 0.0 }
+        )
+        requests = []
+        execute = lambda do |**options|
+          requests << options
+          OpenMeteoHelper::FakeResponse.new(200, response_json.to_json)
+        end
+
+        stub_open_meteo(execute) do
+          get weather_api_v1_crag_url(@crag), headers: @user_headers
+        end
+
+        assert_response :success
+        params = requests.sole[:headers][:params]
+
+        assert_equal [ 44.469592, 5.058089, 713.0 ], params.values_at(:latitude, :longitude, :elevation)
+        assert_kind_of Float, params[:latitude]
+
+        json = response.parsed_body
+
+        assert_equal({ "rock_class" => "slow", "check_dryness" => false, "rain" => "exposed", "sun" => "sunny_all_day" },
+                     json.slice("rock_class", "check_dryness", "rain", "sun"))
+        assert_equal(%w[south_east], json["faces"].pluck("orientation"))
+        assert_equal({ "name" => "Open-Meteo.com", "url" => "https://open-meteo.com/", "license" => "CC BY 4.0" }, json["attribution"])
+
+        best = json["best"]
+
+        assert_equal "south_east", best["orientation"]
+        assert_in_delta 10.0, best["score"]
+        assert_equal "good", best["level"]
+        assert_equal(
+          { "date" => "2026-06-15", "start_hour" => 13, "end_hour" => 21, "sunrise" => "2026-06-15T06:45:00+02:00", "sunset" => "2026-06-15T21:15:00+02:00" },
+          best["next_good_window"]
+        )
+        assert_equal %w[2026-06-15 2026-06-16 2026-06-17 2026-06-18], best["days"].pluck("date")
+        assert_equal (13..20).to_a, best["days"][0]["hours"]
+        assert_equal (7..11).to_a, best["days"][3]["hours"]
+
+        rainy_day = best["days"][1]
+        nine = rainy_day["hours"].index(9)
+
+        assert_equal "bad", rainy_day["levels"][nine]
+        assert_in_delta 2.0, rainy_day["precipitation"][nine]
+        assert_equal "good", rainy_day["levels"][nine - 1]
+        assert_equal %w[hours scores levels temperature precipitation precipitation_probability wind_speed wind_direction weather_code].sort,
+                     (rainy_day.keys - %w[date score level]).sort
+      end
+
+      test "should answer 503 when crag weather is unavailable" do
+        stub_open_meteo(->(**_options) { raise RestClient::Exceptions::OpenTimeout }) do
+          get weather_api_v1_crag_url(@crag), headers: @user_headers
+        end
+
+        assert_response :service_unavailable
+        assert_equal({ "error" => "weather_unavailable" }, response.parsed_body)
       end
 
       test "should get crags_around" do

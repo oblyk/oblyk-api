@@ -5,7 +5,7 @@ module Api
     class CragsController < ApiController
       before_action :protected_by_super_admin, only: %i[destroy]
       before_action :protected_by_session, only: %i[create update]
-      before_action :set_crag, only: %i[show versions update guide_books_around areas_around geo_json_around destroy guides photos videos articles route_figures]
+      before_action :set_crag, only: %i[show versions update guide_books_around areas_around geo_json_around destroy guides photos videos articles route_figures weather]
 
       def index
         crags = Crag.includes(static_map_attachment: :blob, static_map_banner_attachment: :blob)
@@ -429,6 +429,15 @@ module Api
 
       def route_figures
         render json: @crag.route_figures, status: :ok
+      end
+
+      def weather
+        report = CragWeather::RecordReport.build(@crag)
+        if report
+          render json: report, status: :ok
+        else
+          render json: { error: "weather_unavailable" }, status: :service_unavailable
+        end
       end
 
       def crags_around
