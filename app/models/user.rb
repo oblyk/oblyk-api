@@ -220,14 +220,14 @@ class User < ApplicationRecord
   end
 
   def local_climber_to_json
-    Rails.cache.fetch("#{cache_key_with_version}/local_climber_to_json", expires_in: 28.days) do
+    Rails.cache.fetch("#{cache_key_with_version}/local_climber_to_json_v2", expires_in: 28.days) do
       {
         uuid: uuid,
         first_name: first_name,
         full_name: full_name,
         slug_name: slug_name,
         app_path: app_path,
-        description: description ? Markdown.new(description, :hard_wrap).to_html.html_safe : "",
+        description: description ? Markdown.new(description, :hard_wrap, :filter_html, :safelink).to_html.html_safe : "",
         age: age,
         genre: genre,
         partner_search: partner_search,

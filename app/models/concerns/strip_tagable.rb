@@ -11,6 +11,9 @@ module StripTagable
     editor region email body name city url ean alt
   ].freeze
 
+  # Each pass decodes one level of HTML entities, which may reveal new tags (`&lt;img&gt;`)
+  MAX_STRIP_PASSES = 5
+
   included do
     before_validation :strip_tag_columns
   end
@@ -22,7 +25,17 @@ module StripTagable
       next unless has_attribute?(column)
 
       value = public_send(column)
-      public_send("#{column}=", Loofah.fragment(value).text(encode_special_chars: false)) if value
+      public_send("#{column}=", strip_tags_and_entities(value)) if value
     end
+  end
+
+  def strip_tags_and_entities(value)
+    MAX_STRIP_PASSES.times do
+      stripped = Loofah.fragment(value).text(encode_special_chars: false)
+      return stripped if stripped == value
+
+      value = stripped
+    end
+    value
   end
 end

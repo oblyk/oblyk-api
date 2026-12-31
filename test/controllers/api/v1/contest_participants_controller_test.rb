@@ -275,12 +275,36 @@ module Api
       end
 
       test "should link to current user" do
-        put link_to_current_user_api_v1_gym_contest_contest_participant_url(@gym, @contest, @participant), headers: @user_headers
+        link_to_current_user(token: @participant.token)
 
         assert_response :no_content
-        @participant.reload
+        assert_equal @user.id, @participant.reload.user_id
+      end
 
-        assert_equal @user.id, @participant.user_id
+      test "should not link to current user without the token of the participant" do
+        [ nil, "", contest_participants(:participant_2).token, { "a" => "b" } ].each do |token|
+          link_to_current_user(token: token)
+
+          assert_response :forbidden, token.inspect
+          assert_nil @participant.reload.user_id
+        end
+      end
+
+      test "should not take a participant already linked to another user" do
+        @participant.update_column :user_id, users(:lulu).id
+
+        link_to_current_user(token: @participant.token)
+
+        assert_response :forbidden
+        assert_equal users(:lulu).id, @participant.reload.user_id
+      end
+
+      test "should accept a participant already linked to current user" do
+        @participant.update_column :user_id, @user.id
+
+        link_to_current_user(token: @participant.token)
+
+        assert_response :no_content
       end
 
       test "should synchronise with ffme contest" do
@@ -380,6 +404,15 @@ module Api
 
         assert_equal 1, json_response["created_count"]
         assert_equal 1, json_response["already_imported_count"]
+      end
+
+      private
+
+      def link_to_current_user(token:)
+        put link_to_current_user_api_v1_gym_contest_contest_participant_url(@gym, @contest, @participant),
+            params: { token: token },
+            headers: @user_headers,
+            as: :json
       end
     end
   end

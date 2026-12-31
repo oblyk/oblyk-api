@@ -24,6 +24,7 @@ module Api
 
       def create
         @conversation = Conversation.new(conversation_params)
+        return forbidden if @conversation.conversation_users.map(&:user_id).exclude?(@current_user.id)
 
         same_conversation = @conversation.same_conversation
         @conversation = same_conversation if same_conversation.present?

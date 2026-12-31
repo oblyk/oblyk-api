@@ -248,11 +248,8 @@ class ContestParticipant < ApplicationRecord
     letters = ("a".."z").to_a
     until find
       loop += 1
-      random_letters_number = 3
-      random_letters_number = 4 if loop > 25
-      random_letters_number = 5 if loop > 50
-      random_letters_number = 6 if loop > 75
-      random_letters = (0...random_letters_number).map { letters[rand(26)] }.join
+      # The token gives access to the results of the participant, and their first name is public
+      random_letters = Array.new(6) { letters.sample(random: SecureRandom) }.join
       token_suggestion = "#{first_part}.#{random_letters}"
       find = !contest.contest_participants.exists?(token: token_suggestion)
       raise if loop == 100

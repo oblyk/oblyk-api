@@ -85,6 +85,45 @@ module Api
         assert_equal @conversation.id, json_response["id"]
       end
 
+      test "should not return the conversation of other users" do
+        @conversation.conversation_messages.create!(user: @user, body: "Private message")
+
+        assert_no_difference("Conversation.count") do
+          post api_v1_conversations_url,
+               params: {
+                 conversation: {
+                   conversation_users_attributes: [
+                     { user_id: @user.id },
+                     { user_id: @other_user.id }
+                   ]
+                 }
+               },
+               headers: api_headers(user: :other_user),
+               as: :json
+        end
+
+        assert_response :forbidden
+        assert_not_includes response.body, "Private message"
+      end
+
+      test "should not create a conversation between other users" do
+        assert_no_difference("Conversation.count") do
+          post api_v1_conversations_url,
+               params: {
+                 conversation: {
+                   conversation_users_attributes: [
+                     { user_id: @user.id },
+                     { user_id: users(:lulu).id }
+                   ]
+                 }
+               },
+               headers: api_headers(user: :other_user),
+               as: :json
+        end
+
+        assert_response :forbidden
+      end
+
       test "should mark conversation as read" do
         post read_api_v1_conversation_url(@conversation), headers: @user_headers
 

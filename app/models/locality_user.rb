@@ -41,7 +41,7 @@ class LocalityUser < ApplicationRecord
   def local_to_json
     {
       locality_user: {
-        description: description ? Markdown.new(description, :hard_wrap).to_html.html_safe : "",
+        description: description ? Markdown.new(description, :hard_wrap, :filter_html, :safelink).to_html.html_safe : "",
         partner_search: partner_search,
         local_sharing: local_sharing,
         created_at: created_at

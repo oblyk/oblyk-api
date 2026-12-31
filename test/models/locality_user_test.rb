@@ -72,4 +72,16 @@ class LocalityUserTest < ActiveSupport::TestCase
 
     osm_mock.verify
   end
+
+  test "local_to_json renders the description without HTML or script" do
+    # Stored before the tags were stripped
+    @locality_user.update_column :description, "**Salut** <img src=x onerror=alert(1)> [lien](javascript:alert(1)) [Oblyk](https://oblyk.org)"
+
+    description = @locality_user.local_to_json[:locality_user][:description]
+
+    assert_includes description, "<strong>Salut</strong>"
+    assert_includes description, 'href="https://oblyk.org"'
+    assert_not_includes description, "<img"
+    assert_not_includes description, 'href="javascript:'
+  end
 end

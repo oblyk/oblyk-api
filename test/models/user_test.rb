@@ -191,4 +191,16 @@ class UserTest < ActiveSupport::TestCase
     assert_equal @user.climbing_types, @user.local_climber_to_json[:climbing_types]
     assert_equal @user.pan, @user.detail_to_json[:pan]
   end
+
+  test "local_climber_to_json renders the description without HTML or script" do
+    # Stored before the tags were stripped
+    @user.update_column :description, "**Salut** <img src=x onerror=alert(1)> [lien](javascript:alert(1)) [Oblyk](https://oblyk.org)"
+
+    description = @user.local_climber_to_json[:description]
+
+    assert_includes description, "<strong>Salut</strong>"
+    assert_includes description, 'href="https://oblyk.org"'
+    assert_not_includes description, "<img"
+    assert_not_includes description, 'href="javascript:'
+  end
 end

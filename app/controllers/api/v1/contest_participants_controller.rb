@@ -268,7 +268,12 @@ module Api
         render json: @contest.contest_participants.where(tombola_winner: true).map(&:summary_to_json), status: :ok
       end
 
+      # The id of a participant is public (results): only their token proves who they are
       def link_to_current_user
+        token = @contest_participant.token
+        return forbidden unless token.present? && ActiveSupport::SecurityUtils.secure_compare(params[:token].to_s, token)
+        return forbidden if @contest_participant.user_id.present? && @contest_participant.user_id != @current_user.id
+
         @contest_participant.user = @current_user
         @contest_participant.save
         head :no_content

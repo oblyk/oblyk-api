@@ -28,8 +28,22 @@ module Api
         assert_kind_of Array, json_response
       end
 
-      test "should show contest_team" do
+      test "should not show contest_team to a visitor" do
         get api_v1_gym_contest_contest_team_url(@gym, @contest, @team), headers: @public_headers
+
+        assert_response :unauthorized
+        assert_not_includes response.body, contest_participants(:participant_1).token
+      end
+
+      test "should not show contest_team to non admin" do
+        get api_v1_gym_contest_contest_team_url(@gym, @contest, @team), headers: @user_headers
+
+        assert_response :forbidden
+        assert_not_includes response.body, contest_participants(:participant_1).token
+      end
+
+      test "should show contest_team to admin" do
+        get api_v1_gym_contest_contest_team_url(@gym, @contest, @team), headers: @admin_headers
 
         assert_response :success
         json_response = response.parsed_body

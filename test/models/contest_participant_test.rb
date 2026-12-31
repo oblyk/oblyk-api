@@ -99,7 +99,8 @@ class ContestParticipantTest < ActiveSupport::TestCase
     )
 
     assert_not_nil participant.token
-    assert participant.token.start_with?("nouveau.")
+    # Long enough not to be guessed from the first name, displayed in the results
+    assert_match(/\Anouveau\.[a-z]{6}\z/, participant.token)
   end
 
   test "unique_participant validation" do
