@@ -171,7 +171,7 @@ module Api
       def show
         login? # Set Current.user
 
-        data = @crag_route.detail_to_json
+        data = @crag_route.detail_to_json(viewer: @current_user)
         @crag = @crag_route.crag
         unless user_can_see_grade?(@crag_route.crag)
           data[:grade_to_s] = nil
@@ -195,7 +195,7 @@ module Api
         @crag_route = CragRoute.new(crag_route_params)
         @crag_route.user = @current_user
         if @crag_route.save
-          render json: @crag_route.detail_to_json, status: :ok
+          render json: @crag_route.detail_to_json(viewer: @current_user), status: :ok
         else
           render json: { error: @crag_route.errors }, status: :unprocessable_content
         end
@@ -203,7 +203,7 @@ module Api
 
       def update
         if @crag_route.update(crag_route_params)
-          render json: @crag_route.detail_to_json, status: :ok
+          render json: @crag_route.detail_to_json(viewer: @current_user), status: :ok
         else
           render json: { error: @crag_route.errors }, status: :unprocessable_content
         end

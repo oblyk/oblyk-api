@@ -302,6 +302,38 @@ module Api
         end
         assert_response :success
       end
+
+      test "show should hide the reviews of private log books" do
+        ascent = ascent_crag_routes(:crag_ascent_one)
+        ascent.update_columns(comment: "Great route", note: 5, private_comment: false)
+        author = ascent.user
+
+        author.update_columns(public_profile: true, public_outdoor_ascents: true)
+
+        assert_equal [ "Great route" ], reviews(api_access_token_headers)
+
+        author.update_columns(public_profile: false, public_outdoor_ascents: true)
+
+        assert_empty reviews(api_access_token_headers)
+        assert_equal [ "Great route" ], reviews(@admin_headers)
+
+        author.update_columns(public_profile: true, public_outdoor_ascents: false)
+
+        assert_empty reviews(api_access_token_headers)
+        assert_empty reviews(@admin_headers), "the follow request is not accepted"
+        assert_equal [ "Great route" ], reviews(@user_headers), "their author"
+
+        follows(:follow_user_to_user_pending).update_column :accepted_at, Time.current
+
+        assert_equal [ "Great route" ], reviews(@admin_headers), "a follower"
+      end
+
+      def reviews(headers)
+        get api_v1_crag_route_url(@crag_route), headers: headers
+
+        assert_response :success
+        response.parsed_body["ascent_comments"].pluck("comment")
+      end
     end
   end
 end

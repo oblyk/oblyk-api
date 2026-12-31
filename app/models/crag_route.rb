@@ -156,10 +156,14 @@ class CragRoute < ApplicationRecord
     save
   end
 
-  def public_ascents
+  # Reviews (note or comment) that a user, nil for a visitor, is allowed to see
+  def public_ascents(viewer)
     ascents = []
     last_ascents_by_user = {}
-    ascent_crag_routes.where.not(private_comment: true).where("ascents.comment IS NOT NULL OR ascents.note IS NOT NULL").find_each do |ascent|
+    reviews = ascent_crag_routes.visible_in_outdoor_log_book(viewer)
+                                .where.not(private_comment: true)
+                                .where("ascents.comment IS NOT NULL OR ascents.note IS NOT NULL")
+    reviews.find_each do |ascent|
       if ascent.comment.present?
         ascents << ascent
       else
@@ -238,12 +242,12 @@ class CragRoute < ApplicationRecord
     end
   end
 
-  def detail_to_json
+  def detail_to_json(viewer: nil)
     summary_to_json.merge(
       {
         versions_count: versions.count,
         sections: sections,
-        ascent_comments: public_ascents.map do |ascent|
+        ascent_comments: public_ascents(viewer).map do |ascent|
           {
             comment: ascent.comment,
             note: ascent.note,

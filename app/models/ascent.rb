@@ -19,12 +19,14 @@ class Ascent < ApplicationRecord
 
   scope :made, -> { where.not(ascent_status: :project) }
   scope :project, -> { where(ascent_status: :project) }
-  # Ascents of the indoor log books that a user (nil for a visitor) is allowed to see, see UsersController
-  scope :visible_in_indoor_log_book, lambda { |viewer|
+  scope :visible_in_indoor_log_book, ->(viewer) { visible_in_log_book(viewer, :public_indoor_ascents) }
+  scope :visible_in_outdoor_log_book, ->(viewer) { visible_in_log_book(viewer, :public_outdoor_ascents) }
+  # Ascents of the log books that a user (nil for a visitor) is allowed to see, see UsersController
+  scope :visible_in_log_book, lambda { |viewer, public_column|
     ascents = joins(:user)
-    next ascents.where(users: { public_profile: true, public_indoor_ascents: true }) unless viewer
+    next ascents.where(users: { :public_profile => true, public_column => true }) unless viewer
 
-    ascents.where(users: { public_indoor_ascents: true })
+    ascents.where(users: { public_column => true })
            .or(ascents.where(user_id: viewer.id))
            .or(ascents.where(user_id: viewer.subscribes.accepted.where(followable_type: "User").select(:followable_id)))
   }
