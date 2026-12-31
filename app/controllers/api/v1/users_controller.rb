@@ -7,7 +7,7 @@ module Api
       before_action :set_user, except: %i[search]
       before_action :protected_private_profile, except: %i[search]
       before_action :protected_media, only: %i[photos videos]
-      before_action :protected_outdoor_log_book, only: %i[ascended_crag_routes]
+      before_action :protected_outdoor_log_book, only: %i[stats ascended_crag_routes]
       before_action :protected_indoor_log_book, only: %i[indoor_figures indoor_climb_types_chart indoor_grade_chart indoor_by_level_chart]
       before_action :set_indoor_ascents, only: %i[indoor_grade_chart indoor_by_level_chart]
       before_action :set_outdoor_ascents, only: %i[stats ascended_crag_routes]
@@ -22,7 +22,7 @@ module Api
         return head :no_content if query.blank?
 
         page = params.fetch(:page, 1).to_i
-        per_page = params.fetch(:per_page, 25).to_i
+        per_page = limit_param(:per_page, 25)
 
         hits = User.includes(avatar_attachment: :blob, banner_attachment: :blob)
                    .search(query, page: page, hits_per_page: per_page)
@@ -142,8 +142,8 @@ module Api
         # Ok if I have logged user && user have public outdoor logbook
         return if login? && @user.public_outdoor_ascents
 
-        # Ok if current user is subscribe to user
-        return if current_user_is_subscribed?
+        # Ok if it is my log book or if I am subscribed to user
+        return if @current_user == @user || current_user_is_subscribed?
 
         render json: {}, status: :forbidden
       end
@@ -155,8 +155,8 @@ module Api
         # Ok if I have logged user && user have public indoor logbook
         return if login? && @user.public_indoor_ascents
 
-        # Ok if current user is subscribe to user
-        return if current_user_is_subscribed?
+        # Ok if it is my log book or if I am subscribed to user
+        return if @current_user == @user || current_user_is_subscribed?
 
         render json: {}, status: :forbidden
       end

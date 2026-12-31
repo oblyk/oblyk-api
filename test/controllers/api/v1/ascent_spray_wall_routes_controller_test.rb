@@ -183,6 +183,17 @@ module Api
         end
         assert_response :forbidden
       end
+
+      test "the author should find their private comment" do
+        ascent = ascent_spray_wall_routes(:spray_wall_ascent_one)
+        ascent.update_column :comment, "Private note"
+
+        [ api_v1_ascent_spray_wall_routes_url, api_v1_ascent_spray_wall_route_url(ascent) ].each do |url|
+          get url, headers: api_headers(user: :normal_user)
+
+          assert_includes response.body, "Private note", url
+        end
+      end
     end
   end
 end

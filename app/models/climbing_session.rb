@@ -137,7 +137,7 @@ class ClimbingSession < ApplicationRecord
       summary[:crag_ascents] << ascent_route
     end
     ascent_gym_routes.each do |ascent_gym_route|
-      ascent_route = ascent_gym_route.summary_to_json
+      ascent_route = ascent_gym_route.summary_to_json(for_current_user: for_current_user)
       if ascent_route[:gym_route]
         ascent_route[:gym_route][:my_ascents] = [
           {
@@ -150,7 +150,11 @@ class ClimbingSession < ApplicationRecord
       summary[:gym_ascents] << ascent_route
     end
 
-    summary[:spray_wall_route_ascents] = AscentSprayWallRouteSerializer.new(ascent_spray_wall_routes, include: %i[spray_wall_route spray_wall_route.spray_wall spray_wall_route.my_ascents]).flat_hash
+    summary[:spray_wall_route_ascents] = AscentSprayWallRouteSerializer.new(
+      ascent_spray_wall_routes,
+      include: %i[spray_wall_route spray_wall_route.spray_wall spray_wall_route.my_ascents],
+      params: { current_user: for_current_user ? user : nil }
+    ).flat_hash
     summary[:previous_climbing_session] = previous_climbing_session
     summary[:next_climbing_session] = next_climbing_session
     summary[:users] = User.where(id: user_ids).map(&:summary_to_json)

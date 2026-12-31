@@ -18,6 +18,11 @@ module Api
         serializer
       end
 
+      # Number of items asked by the request, for the queries that are not limited by Kaminari
+      def limit_param(key, default)
+        (params[key].presence || default).to_i.clamp(1, Kaminari.config.max_per_page)
+      end
+
       # Set current organization by http api access token
       def set_current_organization
         Organization.current = Rails.cache.fetch("#{request.headers['HttpApiAccessToken']}/organization_cache", expires_in: 10.minutes) do

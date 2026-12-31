@@ -67,7 +67,7 @@ module Api
         login? # Set current user
 
         page = params.fetch(:page, 1).to_i
-        per_page = params.fetch(:per_page, 25).to_i
+        per_page = limit_param(:per_page, 25)
 
         hits = CragRoute.includes(:crag_sector, crag: { static_map_attachment: :blob, static_map_banner_attachment: :blob })
                         .includes(crag: :user_crag_declaration)

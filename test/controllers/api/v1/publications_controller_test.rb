@@ -107,6 +107,17 @@ module Api
         end
         assert_response :success
       end
+
+      test "update should not move the publication" do
+        [ articles(:article_1), gyms(:my_gym), crags(:rocher_des_aures) ].each do |target|
+          put api_v1_publication_url(@publication),
+              params: { publication: { body: "Texte", publishable_type: target.class.name, publishable_id: target.id } },
+              headers: @user_headers, as: :json
+
+          assert_response :success
+          assert_equal @user, @publication.reload.publishable
+        end
+      end
     end
   end
 end

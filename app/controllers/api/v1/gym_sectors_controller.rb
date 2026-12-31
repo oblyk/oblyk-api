@@ -84,7 +84,7 @@ module Api
         gym_route_cover_ids = GymRoute.distinct.mounted.where(gym_sector_id: @gym_sector.id).pluck(:gym_route_cover_id)
         json_data = GymRouteCover.where(id: gym_route_cover_ids)
                                  .order(created_at: :desc)
-                                 .limit(params.fetch(:limit, 5))
+                                 .limit(limit_param(:limit, 5))
                                  .map(&:detail_to_json)
         render json: json_data, status: :ok
       end

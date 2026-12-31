@@ -123,6 +123,18 @@ module Api
 
         assert_response :no_content
       end
+
+      test "should only show the ascents the user can see" do
+        @user.update_column :public_outdoor_ascents, false
+        get api_v1_ascent_crag_route_url(@ascent_crag_route), headers: @other_user_headers
+
+        assert_response :forbidden
+
+        @user.update_column :public_outdoor_ascents, true
+        get api_v1_ascent_crag_route_url(@ascent_crag_route), headers: @other_user_headers
+
+        assert_response :success
+      end
     end
   end
 end

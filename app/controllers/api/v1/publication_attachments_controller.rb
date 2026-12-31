@@ -3,12 +3,10 @@
 module Api
   module V1
     class PublicationAttachmentsController < ApiController
-      include GymRolesVerification
-
       before_action :protected_by_session, only: %i[create destroy create_bulk]
       before_action :set_publication
-      before_action :set_publication_attachment, only: %i[show update destroy]
-      before_action :protected_by_owner, only: %i[update destroy create_bulk create]
+      before_action :set_publication_attachment, only: %i[show destroy]
+      before_action :protected_by_owner, only: %i[destroy create_bulk create]
 
       def index
         render json: serialized_publication_attachment(@publication.publication_attachments), status: :ok
@@ -41,14 +39,6 @@ module Api
         end
 
         if @publication.save
-          render json: serialized_publication(@publication), status: :ok
-        else
-          render json: { error: @publication.errors }, status: :unprocessable_content
-        end
-      end
-
-      def update
-        if @publication.update publication_attachment_params
           render json: serialized_publication(@publication), status: :ok
         else
           render json: { error: @publication.errors }, status: :unprocessable_content
@@ -120,13 +110,7 @@ module Api
       end
 
       def protected_by_owner
-        case @publication.publishable_type
-        when "Gym"
-          @gym = @publication.publishable
-          forbidden unless gym_team_user?
-        when "User"
-          forbidden unless @publication.publishable == @current_user
-        end
+        forbidden unless @publication.editable_by?(@current_user)
       end
     end
   end

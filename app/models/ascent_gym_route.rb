@@ -26,11 +26,12 @@ class AscentGymRoute < Ascent
     }
   end
 
-  def summary_to_json
-    detail_to_json
+  def summary_to_json(for_current_user: false)
+    detail_to_json(for_current_user: for_current_user)
   end
 
-  def detail_to_json
+  # `comment` is the private note of the author, `ascent_comment` their public comment
+  def detail_to_json(for_current_user: false)
     public_comment = nil
     if ascent_comment
       public_comment = {
@@ -48,7 +49,7 @@ class AscentGymRoute < Ascent
       sections: sections,
       height: height,
       note: note,
-      comment: comment,
+      comment: for_current_user ? comment : nil,
       ascent_comment: public_comment,
       quantity: quantity,
       sections_count: sections_count,

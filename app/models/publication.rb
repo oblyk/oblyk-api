@@ -56,6 +56,17 @@ class Publication < ApplicationRecord
     end
   end
 
+  def editable_by?(user)
+    case publishable_type
+    when "Gym"
+      publishable.administered_by?(user)
+    when "User"
+      publishable == user && author == user
+    else
+      author.present? && author == user
+    end
+  end
+
   def draft
     published_at.blank?
   end

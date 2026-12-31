@@ -25,11 +25,11 @@ module Api
         # Filter by ascents status [project, sent, red_point, flash, onsight, repetition]
         ascent_spray_wall_routes = ascent_spray_wall_routes.where(ascent_status: ascent_status) if ascent_status.size.positive?
 
-        render json: serializer(AscentSprayWallRouteSerializer, ascent_spray_wall_routes), status: :ok
+        render json: serializer(AscentSprayWallRouteSerializer, ascent_spray_wall_routes, { params: { current_user: @current_user } }), status: :ok
       end
 
       def show
-        render json: serializer(AscentSprayWallRouteSerializer, @ascent_spray_wall_route), status: :ok
+        render json: serializer(AscentSprayWallRouteSerializer, @ascent_spray_wall_route, { params: { current_user: @current_user } }), status: :ok
       end
 
       def create

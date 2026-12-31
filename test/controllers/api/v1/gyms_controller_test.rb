@@ -576,6 +576,18 @@ module Api
 
         assert_predicate @gym.logo, :attached?
       end
+
+      test "comments should not expose the private comments of the ascents" do
+        ascent = ascent_gym_routes(:gym_ascent_one)
+        ascent.update_column :comment, "Private note"
+        Comment.create!(commentable: ascent, user: ascent.user, body: "Public comment")
+
+        get comments_api_v1_gym_url(gyms(:my_gym)), headers: api_headers(user: :super_admin_user)
+
+        assert_response :success
+        assert_includes response.body, "Public comment"
+        assert_not_includes response.body, "Private note"
+      end
     end
   end
 end

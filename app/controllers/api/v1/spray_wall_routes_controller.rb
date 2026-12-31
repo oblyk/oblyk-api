@@ -185,11 +185,13 @@ module Api
       end
 
       def ascents
-        ascent_spray_wall_routes = @spray_wall_route.ascent_spray_wall_routes.includes(user: { avatar_attachment: :blob })
+        ascent_spray_wall_routes = @spray_wall_route.ascent_spray_wall_routes
+                                                    .visible_in_indoor_log_book(@current_user)
+                                                    .includes(user: { avatar_attachment: :blob })
         render json: serializer(
           AscentSprayWallRouteSerializer,
           ascent_spray_wall_routes,
-          { include: [ :user ], params: { include_attachments: { User: %i[avatar] } } }
+          { include: [ :user ], params: { current_user: @current_user, include_attachments: { User: %i[avatar] } } }
         ), status: :ok
       end
 

@@ -29,7 +29,7 @@ module Api
         # Filter by climbing types [sport_climbing, bouldering, pan]
         ascent_gym_routes = ascent_gym_routes.where(climbing_type: climbing_types) if climbing_types.size.positive?
 
-        render json: ascent_gym_routes.map(&:summary_to_json), status: :ok
+        render json: ascent_gym_routes.map { |ascent| ascent.summary_to_json(for_current_user: true) }, status: :ok
       end
 
       def gym_routes_infos_in_logbook
@@ -50,7 +50,9 @@ module Api
       end
 
       def show
-        render json: @ascent_gym_route.detail_to_json, status: :ok
+        return forbidden unless @ascent_gym_route.user.other_user_can?(@current_user, request: :see_indoor_ascents)
+
+        render json: @ascent_gym_route.detail_to_json(for_current_user: @current_user.id == @ascent_gym_route.user_id), status: :ok
       end
 
       def points
@@ -85,7 +87,7 @@ module Api
                     ascents.order(Arel.sql("gym_routes.level_index DESC, ascents.released_at DESC, ascents.id")) :
                     ascents.order(Arel.sql("gym_routes.min_grade_value DESC, ascents.released_at DESC, ascents.id"))
 
-        ascents = ascents.page(page).map(&:summary_to_json)
+        ascents = ascents.page(page).map { |ascent| ascent.summary_to_json(for_current_user: user == @current_user) }
 
         render json: ascents, status: :ok
       end

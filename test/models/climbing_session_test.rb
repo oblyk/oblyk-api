@@ -89,4 +89,16 @@ class ClimbingSessionTest < ActiveSupport::TestCase
     assert_equal (Date.current - 2.days).to_s, json[:previous_climbing_session].to_s
     assert_equal (Date.current + 2.days).to_s, json[:next_climbing_session].to_s
   end
+
+  test "detail_to_json only gives the private comments to their author" do
+    ascents = [ ascent_gym_routes(:gym_ascent_one), ascent_spray_wall_routes(:spray_wall_ascent_one) ]
+    ascents.each { |ascent| ascent.update_columns(comment: "Private note", climbing_session_id: @climbing_session.id) }
+    comments = lambda do |for_current_user|
+      detail = @climbing_session.reload.detail_to_json(for_current_user: for_current_user)
+      (detail[:gym_ascents] + detail[:spray_wall_route_ascents]).pluck(:comment)
+    end
+
+    assert_equal [ "Private note", "Private note" ], comments.call(true)
+    assert_equal [ nil, nil ], comments.call(false)
+  end
 end

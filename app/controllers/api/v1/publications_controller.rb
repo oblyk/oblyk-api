@@ -122,9 +122,10 @@ module Api
         end
       end
 
+      # A publication stays where it was created: the rights are only checked for this place
       def update
         @publication.last_updated_at = Time.zone.now
-        if @publication.update publication_params
+        if @publication.update publication_params.slice(:body)
           render json: serialized_publication(@publication), status: :ok
         else
           render json: { error: @publication.errors }, status: :unprocessable_content
@@ -258,15 +259,7 @@ module Api
       end
 
       def protected_by_owner
-        case @publication.publishable_type
-        when "Gym"
-          @gym = @publication.publishable
-          forbidden unless gym_team_user?
-        when "User"
-          forbidden if @publication.publishable != @current_user || @publication.author != @current_user
-        else
-          forbidden unless @publication.author == @current_user
-        end
+        forbidden unless @publication.editable_by?(@current_user)
       end
     end
   end

@@ -223,7 +223,7 @@ module Api
 
         ascent_crag_routes = []
         ascents.each do |ascent|
-          ascent_route = ascent.summary_to_json(with_user: true)
+          ascent_route = ascent.summary_to_json(with_user: true, for_current_user: false)
           ascent_route[:crag_route][:grade_gap][:max_grade_value] = ascent.max_grade_value
           ascent_route[:crag_route][:grade_gap][:min_grade_value] = ascent.min_grade_value
           ascent_route[:crag_route][:grade_gap][:max_grade_text] = ascent.max_grade_text
@@ -400,7 +400,7 @@ module Api
       def suggested_friends
         friends = ClimberProximity.new(@current_user).results(
           page: params.fetch(:page, 1),
-          per_page: params.fetch(:per_page, 1)
+          per_page: limit_param(:per_page, 1)
         )
         render json: friends, status: :ok
       end

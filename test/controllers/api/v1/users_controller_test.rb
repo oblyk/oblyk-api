@@ -113,6 +113,34 @@ module Api
 
         assert_response :success
       end
+
+      test "the log books should follow the privacy of the user" do
+        urls = [
+          stats_api_v1_user_url(@user.slug_name, stats_list: [ "figures" ]),
+          ascended_crag_routes_api_v1_user_url(@user.slug_name),
+          indoor_figures_api_v1_user_url(@user.slug_name)
+        ]
+        @user.update_columns(public_outdoor_ascents: false, public_indoor_ascents: false)
+
+        urls.each do |url|
+          [ api_access_token_headers, api_headers(user: :super_admin_user) ].each do |headers|
+            get url, headers: headers, as: :json
+
+            assert_response :forbidden, url
+          end
+
+          get url, headers: @api_headers, as: :json
+
+          assert_response :success, "#{url} by its author"
+        end
+
+        follows(:follow_user_to_user_pending).update_column :accepted_at, Time.current
+        urls.each do |url|
+          get url, headers: api_headers(user: :super_admin_user), as: :json
+
+          assert_response :success, "#{url} by a follower"
+        end
+      end
     end
   end
 end

@@ -22,6 +22,8 @@ module Api
       end
 
       def show
+        return forbidden unless @ascent_crag_route.user.other_user_can?(@current_user, request: :see_outdoor_ascents)
+
         render json: @ascent_crag_route.detail_to_json(for_current_user: @current_user.id == @ascent_crag_route.user_id), status: :ok
       end
 

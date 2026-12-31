@@ -27,7 +27,7 @@ module Api
         login? # set Current.user
 
         page = params.fetch(:page, 1).to_i
-        per_page = params.fetch(:per_page, 25).to_i
+        per_page = limit_param(:per_page, 25)
         hits = Crag.includes(:user_crag_declaration, photo: { picture_attachment: :blob }, static_map_banner_attachment: :blob, static_map_attachment: :blob)
                    .search(
                      query,
@@ -140,7 +140,7 @@ module Api
             Arel.sql(Crag.sanitize_sql([ "ST_DISTANCE_SPHERE(POINT(crags.longitude, crags.latitude), POINT(?, ?))", longitude, latitude ]))
           )
         else
-          crag_object = crag_object.limit(params.fetch(:limit, 20))
+          crag_object = crag_object.limit(limit_param(:limit, 20))
         end
 
         crags = crag_object

@@ -187,6 +187,45 @@ module Api
         end
         assert_response :unprocessable_content
       end
+
+      test "should only show the ascents the user can see" do
+        @ascent_gym_route.update_column :comment, "Private note"
+        @user.update_column :public_indoor_ascents, false
+        get api_v1_ascent_gym_route_url(@ascent_gym_route), headers: @other_user_headers
+
+        assert_response :forbidden
+
+        @user.update_column :public_indoor_ascents, true
+        get api_v1_ascent_gym_route_url(@ascent_gym_route), headers: @other_user_headers
+
+        assert_response :success
+        assert_not_includes response.body, "Private note"
+
+        get api_v1_ascent_gym_route_url(@ascent_gym_route), headers: @user_headers
+
+        assert_includes response.body, "Private note"
+      end
+
+      test "index should keep the private comments of the current user" do
+        @ascent_gym_route.update_column :comment, "Private note"
+        get api_v1_ascent_gym_routes_url, headers: @user_headers
+
+        assert_includes response.body, "Private note"
+      end
+
+      test "points should not expose private comments" do
+        @ascent_gym_route.update_column :comment, "Private note"
+        @user.update_column :public_indoor_ascents, true
+        params = { user_uuid: @user.uuid, gym_id: @gym.id, climbing_type: "bouldering" }
+        get points_api_v1_ascent_gym_routes_url, params: params, headers: @other_user_headers
+
+        assert_equal [ @ascent_gym_route.id ], response.parsed_body.pluck("id")
+        assert_not_includes response.body, "Private note"
+
+        get points_api_v1_ascent_gym_routes_url, params: params, headers: @user_headers
+
+        assert_includes response.body, "Private note"
+      end
     end
   end
 end

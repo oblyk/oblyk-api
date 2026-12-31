@@ -75,7 +75,7 @@ Rails.application.routes.draw do
         put :publish, on: :member
         get :drafts, on: :collection
         get :my_publication_feed, on: :collection
-        resources :publication_attachments do
+        resources :publication_attachments, except: %i[update] do
           post :create_bulk, on: :collection
         end
       end

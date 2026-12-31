@@ -34,7 +34,7 @@ module Api
         return head :no_content if query.blank?
 
         page = params.fetch(:page, 1).to_i
-        per_page = params.fetch(:per_page, 25).to_i
+        per_page = limit_param(:per_page, 25)
         hits = Gym.includes(:gym_options, :gym_spaces, logo_attachment: :blob, banner_attachment: :blob)
                   .search(
                     query,

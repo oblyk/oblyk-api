@@ -697,6 +697,51 @@ module Api
 
         assert json.key?("error")
       end
+
+      test "ascents should not expose private comments" do
+        ascent = ascent_gym_routes(:gym_ascent_one)
+        ascent.update_column :comment, "Private note"
+        ascent.user.update_columns(public_profile: true, public_indoor_ascents: true)
+
+        [ api_access_token_headers, @headers ].each do |headers|
+          assert_equal [ ascent.id ], ascent_ids(headers)
+          assert_not_includes response.body, "Private note"
+        end
+
+        ascent_ids(api_headers(user: :normal_user))
+
+        assert_includes response.body, "Private note"
+      end
+
+      test "ascents of a private log book should only be visible to their author and followers" do
+        ascent = ascent_gym_routes(:gym_ascent_one)
+        ascent.user.update_columns(public_profile: true, public_indoor_ascents: false)
+        follow = follows(:follow_user_to_user_pending)
+
+        assert_empty ascent_ids(api_access_token_headers)
+        assert_empty ascent_ids(@headers)
+        assert_empty ascent_ids(api_headers(user: :super_admin_user)), "the follow request is not accepted"
+        assert_equal [ ascent.id ], ascent_ids(api_headers(user: :normal_user))
+
+        follow.update_column :accepted_at, Time.current
+
+        assert_equal [ ascent.id ], ascent_ids(api_headers(user: :super_admin_user))
+      end
+
+      test "ascents of a private profile should be hidden from visitors" do
+        ascent = ascent_gym_routes(:gym_ascent_one)
+        ascent.user.update_columns(public_profile: false, public_indoor_ascents: true)
+
+        assert_empty ascent_ids(api_access_token_headers)
+        assert_equal [ ascent.id ], ascent_ids(@headers)
+      end
+
+      def ascent_ids(headers)
+        get ascents_api_v1_gym_gym_route_url(gym_id: @gym.id, id: @gym_route.id), headers: headers
+
+        assert_response :success
+        response.parsed_body.pluck("id")
+      end
     end
   end
 end

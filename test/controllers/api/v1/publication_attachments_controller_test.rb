@@ -75,6 +75,42 @@ module Api
 
         assert_response :forbidden
       end
+
+      test "should only allow the author to change the attachments of a shared publication" do
+        article_publication = Publication.create!(publishable: articles(:article_1), author: @user, body: "Article", published_at: Time.current)
+        generated = publications(:publication_generated)
+        generated_attachment = generated.publication_attachments.create!(attachable: crags(:orpierre))
+
+        [ publications(:publication_crag), article_publication, generated ].each do |publication|
+          assert_no_difference("PublicationAttachment.count") do
+            post api_v1_publication_publication_attachments_url(publication_id: publication.id),
+                 params: { publication_attachment: { attachable_type: "Crag", attachable_id: crags(:orpierre).id } },
+                 headers: api_headers(user: :other_user), as: :json
+
+            assert_response :forbidden
+            post create_bulk_api_v1_publication_publication_attachments_url(publication_id: publication.id),
+                 params: { publication_attachments: [ { attachable_type: "Crag", attachable_id: crags(:orpierre).id } ] },
+                 headers: api_headers(user: :other_user), as: :json
+
+            assert_response :forbidden
+          end
+        end
+
+        assert_no_difference([ "PublicationAttachment.count", "Publication.count" ]) do
+          delete api_v1_publication_publication_attachment_url(publication_id: generated.id, id: generated_attachment.id),
+                 headers: api_headers(user: :other_user), as: :json
+        end
+
+        assert_response :forbidden
+      end
+
+      test "should allow the author to add an attachment to a crag publication" do
+        assert_difference("PublicationAttachment.count", 1) do
+          post api_v1_publication_publication_attachments_url(publication_id: publications(:publication_crag).id),
+               params: { publication_attachment: { attachable_type: "Crag", attachable_id: crags(:orpierre).id } },
+               headers: @user_headers, as: :json
+        end
+      end
     end
   end
 end

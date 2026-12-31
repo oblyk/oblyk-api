@@ -594,6 +594,31 @@ module Api
           assert_response :success
         end
       end
+
+      test "ascents should respect private comments and private log books" do
+        ascent = ascent_spray_wall_routes(:spray_wall_ascent_one)
+        ascent.update_column :comment, "Private note"
+        ascent.user.update_columns(public_profile: true, public_indoor_ascents: true)
+        url = ascents_api_v1_gym_spray_wall_spray_wall_route_url(gym_id: @gym.id, spray_wall_id: @spray_wall.id, id: @route_one.id)
+
+        get url, headers: @other_headers
+
+        assert_equal [ ascent.id ], data_ids
+        assert_not_includes response.body, "Private note"
+
+        get url, headers: @owner_headers
+
+        assert_includes response.body, "Private note"
+
+        ascent.user.update_column :public_indoor_ascents, false
+        get url, headers: @other_headers
+
+        assert_empty data_ids
+
+        get url, headers: @owner_headers
+
+        assert_equal [ ascent.id ], data_ids
+      end
     end
   end
 end

@@ -15,7 +15,6 @@ class AscentGymRouteSerializer < BaseSerializer
              :sections,
              :height,
              :note,
-             :comment,
              :ascent_comment,
              :quantity,
              :sections_count,
@@ -28,6 +27,11 @@ class AscentGymRouteSerializer < BaseSerializer
              :sections_done,
              :climbing_type,
              :points
+
+  # Private note of the author, their public comment is `ascent_comment`
+  attribute :comment do |object, params|
+    object.comment if params[:current_user] && params[:current_user].id == object.user_id
+  end
 
   attribute :ascent_comment do |object|
     if object.ascent_comment.present?

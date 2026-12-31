@@ -218,6 +218,21 @@ module Api
 
         assert_not_nil @user.deleted_at
       end
+
+      test "subscribes_ascents should not expose private comments" do
+        ascent = ascent_crag_routes(:crag_ascent_one)
+        follows(:follow_user_to_user_pending).update_column :accepted_at, Time.current
+        ascent.update_columns(comment: "My comment", private_comment: true)
+        get subscribes_ascents_api_v1_current_users_url, headers: api_headers(user: :super_admin_user)
+
+        assert_includes response.parsed_body.pluck("id"), ascent.id
+        assert_not_includes response.body, "My comment"
+
+        ascent.update_column :private_comment, false
+        get subscribes_ascents_api_v1_current_users_url, headers: api_headers(user: :super_admin_user)
+
+        assert_includes response.body, "My comment"
+      end
     end
   end
 end

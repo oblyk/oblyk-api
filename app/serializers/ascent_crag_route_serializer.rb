@@ -15,7 +15,6 @@ class AscentCragRouteSerializer < BaseSerializer
              :sections,
              :height,
              :note,
-             :comment,
              :sections_count,
              :max_grade_value,
              :min_grade_value,
@@ -24,6 +23,10 @@ class AscentCragRouteSerializer < BaseSerializer
              :released_at,
              :private_comment,
              :sections_done
+
+  attribute :comment do |object, params|
+    object.comment if !object.private_comment || (params[:current_user] && params[:current_user].id == object.user_id)
+  end
 
   attribute :history do |object|
     {

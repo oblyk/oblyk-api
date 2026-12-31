@@ -35,8 +35,9 @@ class AscentSprayWallRouteSerializer < BaseSerializer
     end
   end
 
+  # Private note of the author unless `private_comment` is explicitly false, their public comment is `ascent_comment`
   attribute :comment do |object, params|
-    params[:current_user]&.id == object.user_id || !object.private_comment ? object.comment : nil
+    object.comment if object.private_comment == false || (params[:current_user] && params[:current_user].id == object.user_id)
   end
 
   attribute :history do |object|

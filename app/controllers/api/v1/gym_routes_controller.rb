@@ -216,8 +216,9 @@ module Api
       end
 
       def ascents
-        ascent_gym_routes = @gym_route.ascent_gym_routes
-        render json: ascent_gym_routes.map(&:summary_to_json), status: :ok
+        login?
+        ascent_gym_routes = @gym_route.ascent_gym_routes.visible_in_indoor_log_book(@current_user)
+        render json: ascent_gym_routes.map { |ascent| ascent.summary_to_json(for_current_user: ascent.user_id == @current_user&.id) }, status: :ok
       end
 
       def create
