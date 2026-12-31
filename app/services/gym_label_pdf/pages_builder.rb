@@ -98,7 +98,7 @@ module GymLabelPdf
 
     def render_descriptions(gym_routes)
       gym_routes.each do |gym_route|
-        gym_route[:description] = markdown.render(gym_route[:description]) if gym_route[:description].present?
+        gym_route[:description] = description_markdown.render(gym_route[:description]) if gym_route[:description].present?
       end
     end
 
@@ -153,6 +153,13 @@ module GymLabelPdf
     def markdown
       @markdown ||= Redcarpet::Markdown.new(
         Redcarpet::Render::HTML.new(no_links: true, no_images: true, hard_wrap: true)
+      )
+    end
+
+    # Unlike header and footer texts, a description cannot contain HTML
+    def description_markdown
+      @description_markdown ||= Redcarpet::Markdown.new(
+        Redcarpet::Render::HTML.new(no_links: true, no_images: true, hard_wrap: true, filter_html: true)
       )
     end
 

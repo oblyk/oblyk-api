@@ -4,6 +4,7 @@ module Api
   module V1
     class ContestParticipantAscentsController < ApiController
       include GymRolesVerification
+      include ContestTokenProtection
 
       before_action :protected_by_session, except: %i[create bulk]
       before_action :set_gym, only: %i[index]
@@ -91,8 +92,14 @@ module Api
       end
 
       def set_contest_participant
-        token = params[:contest_participant_ascent][:contest_participant_token]
-        @contest_participant = @contest.contest_participants.find_by token: token
+        token = params[:contest_participant_ascent][:contest_participant_token].to_s
+        return too_many_requests if too_many_wrong_contest_tokens?(token)
+
+        @contest_participant = @contest.contest_participants.find_by(token: token) if token.present?
+        return if @contest_participant
+
+        count_wrong_contest_token(token)
+        render json: "no_found", status: :not_found
       end
 
       def contest_participant_params

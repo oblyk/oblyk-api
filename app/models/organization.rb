@@ -2,6 +2,7 @@
 
 class Organization < ApplicationRecord
   include StripTagable
+  include WebUrlValidatable
   include Slugable
   include Emailable
 
@@ -17,6 +18,7 @@ class Organization < ApplicationRecord
   validates :name, :email, :api_usage_type, presence: true
   validates :name, uniqueness: { case_sensitive: false }, on: :create
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates_web_url :website
   validates :api_usage_type, inclusion: { in: API_USAGE_LIST }
 
   after_create :send_email_notification

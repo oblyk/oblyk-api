@@ -5,6 +5,7 @@ module Api
     class ContestParticipantsController < ApiController
       include UploadVerification
       include GymRolesVerification
+      include ContestTokenProtection
 
       before_action :protected_by_session, except: %i[participant subscribe]
       before_action :set_gym
@@ -158,8 +159,11 @@ module Api
 
       def participant
         token = params[:id].sub(/(.*)-/, '\1.')
+        return too_many_requests if too_many_wrong_contest_tokens?(token)
+
         participant = @contest.contest_participants.find_by token: token
         unless participant
+          count_wrong_contest_token(token)
           render json: "no_found", status: :not_found
           return
         end
@@ -271,7 +275,12 @@ module Api
       # The id of a participant is public (results): only their token proves who they are
       def link_to_current_user
         token = @contest_participant.token
-        return forbidden unless token.present? && ActiveSupport::SecurityUtils.secure_compare(params[:token].to_s, token)
+        return too_many_requests if too_many_wrong_contest_tokens?(token)
+
+        unless token.present? && ActiveSupport::SecurityUtils.secure_compare(params[:token].to_s, token)
+          count_wrong_contest_token(token)
+          return forbidden
+        end
         return forbidden if @contest_participant.user_id.present? && @contest_participant.user_id != @current_user.id
 
         @contest_participant.user = @current_user

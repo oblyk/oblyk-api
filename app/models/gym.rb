@@ -2,6 +2,7 @@
 
 class Gym < ApplicationRecord
   include StripTagable
+  include WebUrlValidatable
   include Geolocable
   include SoftDeletable
   include Slugable
@@ -76,6 +77,7 @@ class Gym < ApplicationRecord
   validates :logo, blob: { content_type: :image }, allow_nil: true
   validates :banner, blob: { content_type: :image }, allow_nil: true
   validates :name, :latitude, :longitude, :address, :country, :city, :big_city, presence: true
+  validates_web_url :web_site
   validates :boulder_ranking, :sport_climbing_ranking, :pan_ranking, inclusion: { in: RANKING_TYPES }, allow_nil: true
   validates :plan, inclusion: { in: PLAN_LIST }, allow_nil: true
   validates :gym_type, inclusion: { in: GYM_TYPE_LIST }, allow_nil: true

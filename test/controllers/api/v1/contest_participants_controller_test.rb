@@ -67,6 +67,60 @@ module Api
         assert_equal "no_found", response.body
       end
 
+      test "should limit the wrong tokens tried for a first name" do
+        ContestParticipant.create!(
+          first_name: "Other", last_name: "Other", date_of_birth: "2000-01-01", genre: "male",
+          contest_category: contest_categories(:category_senior), email: "other@test.com"
+        ).update_column :token, "other.abc"
+
+        with_rate_limit_store do
+          10.times { get_participant("marie-zzz") }
+
+          assert_response :not_found
+          get_participant("marie-def")
+
+          assert_response :too_many_requests
+          # The other participants of the gym share the same address
+          get_participant("other-abc")
+
+          assert_response :success
+          get_participant("marie-def", ip: "5.6.7.8")
+
+          assert_response :success
+        end
+      end
+
+      test "should limit the wrong tokens tried for a contest" do
+        with_rate_limit_store do
+          100.times { |index| get_participant("name#{index}-zzz") }
+
+          assert_response :not_found
+          get_participant("marie-def")
+
+          assert_response :too_many_requests
+        end
+      end
+
+      test "should not limit the valid tokens" do
+        with_rate_limit_store do
+          15.times { get_participant("marie-def") }
+
+          assert_response :success
+        end
+      end
+
+      test "should limit the wrong tokens tried to link a participant" do
+        with_rate_limit_store do
+          10.times { link_to_current_user(token: "jean.zzz") }
+
+          assert_response :forbidden
+          link_to_current_user(token: @participant.token)
+
+          assert_response :too_many_requests
+          assert_nil @participant.reload.user_id
+        end
+      end
+
       test "should create participant as admin" do
         @contest.stub :team_contest, false do
           assert_difference("ContestParticipant.count") do
@@ -407,6 +461,12 @@ module Api
       end
 
       private
+
+      def get_participant(token, ip: "1.2.3.4")
+        get participant_api_v1_gym_contest_contest_participant_url(@gym, @contest, token),
+            headers: @public_headers,
+            env: { "REMOTE_ADDR" => ip }
+      end
 
       def link_to_current_user(token:)
         put link_to_current_user_api_v1_gym_contest_contest_participant_url(@gym, @contest, @participant),

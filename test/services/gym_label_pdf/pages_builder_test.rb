@@ -178,5 +178,16 @@ module GymLabelPdf
 
       assert_equal "", build(sector_id: @sector.id).first[:header_body]
     end
+
+    test "renders route descriptions without their HTML" do
+      # Stored before the tags were stripped
+      @route_one.update_column :description, "**Dalle** <svg onload=alert(1)>"
+      @template.update_column :display_description, true
+
+      description = build(sector_id: @sector.id).first[:routes].find { |route| route[:id] == @route_one.id }[:description]
+
+      assert_includes description, "<strong>Dalle</strong>"
+      assert_not_includes description, "<svg"
+    end
   end
 end

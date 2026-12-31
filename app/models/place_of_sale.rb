@@ -2,6 +2,7 @@
 
 class PlaceOfSale < ApplicationRecord
   include StripTagable
+  include WebUrlValidatable
   include Geolocable
 
   belongs_to :user, optional: true
@@ -9,6 +10,7 @@ class PlaceOfSale < ApplicationRecord
   has_many :reports, as: :reportable
 
   validates :name, presence: true
+  validates_web_url :url
 
   def app_path
     "/guide-book-papers/#{guide_book_paper.id}/#{guide_book_paper.slug_name}/points-of-sale"

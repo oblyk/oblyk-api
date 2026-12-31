@@ -2,6 +2,7 @@
 
 class GuideBookWeb < ApplicationRecord
   include StripTagable
+  include WebUrlValidatable
 
   belongs_to :user, optional: true
   belongs_to :crag
@@ -12,6 +13,7 @@ class GuideBookWeb < ApplicationRecord
   delegate :longitude, to: :crag
 
   validates :name, :url, presence: true
+  validates_web_url :url
 
   after_create_commit :publication_push!
 

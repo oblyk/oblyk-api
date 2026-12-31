@@ -60,6 +60,30 @@ module Api
         end
         assert_response :no_content
       end
+
+      test "should not create an ascent with a wrong token" do
+        assert_no_difference("ContestParticipantAscent.count") { create_ascent("jean.zzz") }
+        assert_response :not_found
+      end
+
+      test "should limit the wrong tokens" do
+        with_rate_limit_store do
+          10.times { create_ascent("jean.zzz") }
+
+          assert_response :not_found
+          assert_no_difference("ContestParticipantAscent.count") { create_ascent(@participant.token) }
+          assert_response :too_many_requests
+        end
+      end
+
+      private
+
+      def create_ascent(token)
+        post api_v1_gym_contest_contest_participant_contest_participant_ascents_url(@gym, @contest, @participant),
+             params: { contest_participant_ascent: { contest_participant_token: token, contest_route_id: @contest_route.id, realised: true } },
+             headers: @public_headers,
+             as: :json
+      end
     end
   end
 end
