@@ -63,6 +63,17 @@ module Api
         serializer(ArticleSerializer, articles.includes(cover_attachment: :blob), { params: { include_attachments: { Article: %i[cover] } } })
       end
 
+      # Same keys as the searches
+      def pagination_meta(records)
+        {
+          current_page: records.current_page,
+          total_pages: records.total_pages,
+          total_count: records.total_count,
+          next_page: records.next_page,
+          prev_page: records.prev_page
+        }
+      end
+
       # Number of items asked by the request, for the queries that are not limited by Kaminari
       def limit_param(key, default)
         (params[key].presence || default).to_i.clamp(1, Kaminari.config.max_per_page)

@@ -23,7 +23,7 @@ module Api
         # Always sorted by id in the end, so that a guide book is never on two pages
         guide_book_papers = guide_book_papers.order(:id).page(params[:page]).per(limit_param(:per_page, 25))
 
-        render json: guide_book_papers_serializer(guide_book_papers), status: :ok
+        render json: guide_book_papers_serializer(guide_book_papers).merge(meta: pagination_meta(guide_book_papers)), status: :ok
       end
 
       def grouped

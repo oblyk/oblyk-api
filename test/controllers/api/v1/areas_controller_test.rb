@@ -25,6 +25,25 @@ module Api
         assert response.parsed_body["data"].first["attributes"]["photo"].key?("illustrable_name")
       end
 
+      test "index should always be paginated" do
+        26.times { Area.create!(name: "Area") }
+        area_ids = Area.order(:id).ids
+        get_ids = lambda do |**params|
+          get api_v1_areas_url, params: params, headers: @api_headers
+
+          assert_response :success
+          response.parsed_body["data"].map { |area| area["attributes"]["id"] }
+        end
+
+        assert_equal area_ids.first(25), get_ids.call
+        assert_equal(
+          { "current_page" => 1, "total_pages" => 2, "total_count" => area_ids.size, "next_page" => 2, "prev_page" => nil },
+          response.parsed_body["meta"]
+        )
+        assert_equal area_ids.drop(25), get_ids.call(page: 2)
+        assert_equal area_ids, get_ids.call(per_page: 1000)
+      end
+
       test "should search areas" do
         @area.index!
         get search_api_v1_areas_url(query: "Saoû"), headers: @api_headers, as: :json

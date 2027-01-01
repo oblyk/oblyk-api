@@ -30,6 +30,10 @@ module Api
         assert_equal "jsonapi.org", json_response["json_type"]
         assert_equal Word.pluck(:id), json_response["data"].map { |word| word["attributes"]["id"] }
         assert_not json_response["data"].first["attributes"].key?("versions_count")
+        assert_equal(
+          { "current_page" => 1, "total_pages" => 1, "total_count" => Word.count, "next_page" => nil, "prev_page" => nil },
+          json_response["meta"]
+        )
       end
 
       test "should search words" do

@@ -19,7 +19,7 @@ module Api
         crags = crags.order(Arel.sql("crags.ascent_users_count DESC, crags.ascents_count DESC")) if params[:order].present? && params[:order] == "popularity"
         # Always sorted by id in the end, so that a crag is never on two pages
         crags = crags.order(:id).page(params[:page]).per(limit_param(:per_page, 25))
-        render json: crags_serializer(crags), status: :ok
+        render json: crags_serializer(crags).merge(meta: pagination_meta(crags)), status: :ok
       end
 
       def search

@@ -50,6 +50,10 @@ module Api
         assert_equal crag_ids.first(25), get_ids.call
         assert_equal crag_ids.drop(25), get_ids.call(page: 2)
         assert_equal crag_ids[2, 2], get_ids.call(page: 2, per_page: 2)
+        assert_equal(
+          { "current_page" => 2, "total_pages" => (crag_ids.size / 2.0).ceil, "total_count" => crag_ids.size, "next_page" => 3, "prev_page" => 1 },
+          response.parsed_body["meta"]
+        )
         assert_equal crag_ids, get_ids.call(per_page: 1000)
       end
 

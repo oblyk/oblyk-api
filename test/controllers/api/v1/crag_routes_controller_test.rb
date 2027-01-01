@@ -22,6 +22,21 @@ module Api
         assert_response :success
       end
 
+      test "index should give the total, except when all the routes are asked" do
+        get api_v1_crag_crag_routes_url(@crag), params: { page_limit: 2 }, headers: @user_headers
+
+        assert_equal 2, response.parsed_body["data"].size
+        assert_equal(
+          { "current_page" => 1, "total_pages" => 2, "total_count" => 3, "next_page" => 2, "prev_page" => nil },
+          response.parsed_body["meta"]
+        )
+
+        get api_v1_crag_crag_routes_url(@crag), params: { page: "all" }, headers: @user_headers
+
+        assert_equal 3, response.parsed_body["data"].size
+        assert_not response.parsed_body.key?("meta")
+      end
+
       test "should get index ordered by difficulty_asc" do
         get api_v1_crag_crag_routes_url(@crag), params: { order_by: "difficulty_asc", page: "all" }, headers: @user_headers
 

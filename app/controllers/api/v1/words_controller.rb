@@ -9,7 +9,7 @@ module Api
 
       def index
         words = Word.page(params.fetch(:page, 1))
-        render json: serializer(WordSerializer, words), status: :ok
+        render json: serializer(WordSerializer, words, { meta: pagination_meta(words) }), status: :ok
       end
 
       def search

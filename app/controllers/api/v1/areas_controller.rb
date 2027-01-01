@@ -9,7 +9,8 @@ module Api
       before_action :set_area, only: %i[show crags crags_figures guide_book_papers geo_json photos add_crag remove_crag update destroy]
 
       def index
-        render json: areas_serializer(Area.all), status: :ok
+        areas = Area.order(:id).page(params[:page]).per(limit_param(:per_page, 25))
+        render json: areas_serializer(areas).merge(meta: pagination_meta(areas)), status: :ok
       end
 
       def search

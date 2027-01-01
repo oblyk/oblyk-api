@@ -37,6 +37,10 @@ module Api
         assert_equal guide_ids.first(25), get_ids.call
         assert_equal guide_ids.drop(25), get_ids.call(page: 2)
         assert_equal guide_ids[2, 2], get_ids.call(page: 2, per_page: 2)
+        assert_equal(
+          { "current_page" => 2, "total_pages" => (guide_ids.size / 2.0).ceil, "total_count" => guide_ids.size, "next_page" => 3, "prev_page" => 1 },
+          response.parsed_body["meta"]
+        )
         assert_equal guide_ids, get_ids.call(per_page: 1000)
       end
 

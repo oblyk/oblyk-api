@@ -44,9 +44,10 @@ module Api
                       end
 
         crag_routes = crag_routes.order(order)
-        crag_routes = crag_routes.page(params.fetch(:page, 1)).per(params.fetch(:page_limit, 25)) if params[:page] != "all"
+        return render json: crag_routes_serializer(crag_routes), status: :ok if params[:page] == "all"
 
-        render json: crag_routes_serializer(crag_routes), status: :ok
+        crag_routes = crag_routes.page(params.fetch(:page, 1)).per(params.fetch(:page_limit, 25))
+        render json: crag_routes_serializer(crag_routes).merge(meta: pagination_meta(crag_routes)), status: :ok
       end
 
       def suggested_routes
