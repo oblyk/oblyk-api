@@ -12,9 +12,14 @@ module Api
       end
 
       test "should get index" do
-        get api_v1_words_url, headers: @api_headers, as: :json
+        get api_v1_words_url, headers: @api_access_token_headers, as: :json
 
         assert_response :success
+        json_response = response.parsed_body
+
+        assert_equal "jsonapi.org", json_response["json_type"]
+        assert_equal Word.pluck(:id), json_response["data"].map { |word| word["attributes"]["id"] }
+        assert_not json_response["data"].first["attributes"].key?("versions_count")
       end
 
       test "should search words" do
@@ -28,12 +33,18 @@ module Api
       end
 
       test "should show word" do
-        get api_v1_word_url(@word), headers: @api_headers, as: :json
+        user = users(:normal_user)
+        @word.update!(user: user)
+        get api_v1_word_url(@word), headers: @api_access_token_headers, as: :json
 
         assert_response :success
         json_response = response.parsed_body
 
-        assert_equal @word.name, json_response["name"]
+        assert_equal "jsonapi.org", json_response["json_type"]
+        assert_equal "word", json_response["data"]["type"]
+        assert_equal @word.name, json_response["data"]["attributes"]["name"]
+        assert_equal 0, json_response["data"]["attributes"]["versions_count"]
+        assert_equal user.uuid, json_response["included"].first["attributes"]["uuid"]
       end
 
       test "should get word versions" do
@@ -50,6 +61,7 @@ module Api
                as: :json
         end
         assert_response :success
+        assert_equal "Nouvel mot", response.parsed_body["data"]["attributes"]["name"]
       end
 
       test "should return an error when I create it with invalid parameters" do
@@ -79,9 +91,8 @@ module Api
               as: :json
 
         assert_response :success
-        @word.reload
-
-        assert_equal "Nom modifié", @word.name
+        assert_equal "Nom modifié", response.parsed_body["data"]["attributes"]["name"]
+        assert_equal "Nom modifié", @word.reload.name
       end
 
       test "should not update word when invalid parameters" do

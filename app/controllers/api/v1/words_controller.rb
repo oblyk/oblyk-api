@@ -9,7 +9,7 @@ module Api
 
       def index
         words = Word.page(params.fetch(:page, 1))
-        render json: words.map(&:summary_to_json), status: :ok
+        render json: serializer(WordSerializer, words), status: :ok
       end
 
       def search
@@ -42,7 +42,7 @@ module Api
       end
 
       def show
-        render json: @word.detail_to_json, status: :ok
+        render json: word_detail, status: :ok
       end
 
       def versions
@@ -54,7 +54,7 @@ module Api
         @word = Word.new(word_params)
         @word.user = @current_user
         if @word.save
-          render json: @word.detail_to_json, status: :ok
+          render json: word_detail, status: :ok
         else
           render json: { error: @word.errors }, status: :unprocessable_content
         end
@@ -62,7 +62,7 @@ module Api
 
       def update
         if @word.update(word_params)
-          render json: @word.detail_to_json, status: :ok
+          render json: word_detail, status: :ok
         else
           render json: { error: @word.errors }, status: :unprocessable_content
         end
@@ -74,6 +74,10 @@ module Api
       end
 
       private
+
+      def word_detail
+        serializer(WordSerializer, @word, { include: [ :user ], params: { with_versions_count: true } })
+      end
 
       def set_word
         @word = Word.find params[:id]

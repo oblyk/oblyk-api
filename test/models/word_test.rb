@@ -37,29 +37,6 @@ class WordTest < ActiveSupport::TestCase
     assert_equal "/words/#{word.id}/#{word.slug_name}", word.app_path
   end
 
-  test "summary_to_json returns correct keys" do
-    word = words(:with_fingers)
-    word.validate
-    summary = word.summary_to_json
-
-    assert_equal word.id, summary[:id]
-    assert_equal word.name, summary[:name]
-    assert_equal word.app_path, summary[:app_path]
-    assert_equal word.slug_name, summary[:slug_name]
-    assert_equal word.definition, summary[:definition]
-  end
-
-  test "detail_to_json returns correct keys" do
-    word = words(:with_fingers)
-    detail = word.detail_to_json
-
-    assert_equal word.id, detail[:id]
-    assert detail.key?(:versions_count)
-    assert detail.key?(:creator)
-    assert detail.key?(:history)
-    assert_equal word.created_at, detail[:history][:created_at]
-  end
-
   test "strips tags from definition before validation" do
     word = Word.new(name: "Tag test", definition: "<p>Définition avec <b>tags</b></p>")
     word.validate

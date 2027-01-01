@@ -11,9 +11,9 @@ class WordSerializer < BaseSerializer
              :slug_name,
              :definition
 
-  attribute :versions_count, if: proc { |object, params|
-    params[:with_versions_count] == true ? object.versions.length : nil
-  }
+  attribute :versions_count, if: proc { |_object, params| params[:with_versions_count] == true } do |object|
+    object.versions.size
+  end
 
   attribute :history do |object|
     {

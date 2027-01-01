@@ -142,6 +142,10 @@ Main domains: **outdoor** (Crag, CragSector, CragRoute, Area, GuideBook*, Park, 
 - Searchable models (`Crag`, `CragRoute`, `Gym`, `Area`, `User`, `Town`, `Word`, `GuideBookPaper`) are indexed in Meilisearch.
 
 ### Serializers
+- `summary_to_json` / `detail_to_json` are being replaced by serializers: don't add new ones. One serializer per model, no `FooDetailSerializer`.
+- Detail-only attributes are optional, enabled by `params` and absent by default: `with_versions_count: true` for an isolated or costly attribute (see `WordSerializer`), `with_details: [ :Crag ]` for a group of attributes. Name the type because `params` also apply to included records.
+- Only exception: private data of the signed-in user (`email`, `ws_token`…) goes in a separate `CurrentUserSerializer`, never in `UserSerializer`.
+- When migrating a model, compare both outputs with `assert_serializer_parity` (`test/support/serializer_parity_helper.rb`). Legacy `creator` becomes `user`, `openers` becomes `gym_openers`. No cache in serializers: use `includes`.
 - Inherit `BaseSerializer` (JSONAPI). Use `lazy_load_data: true` on heavy relations, `params[:current_user]` for per-user flags, `include_attachments` for Active Storage URLs.
 
 ### Jobs / mailers / channels
