@@ -139,20 +139,6 @@ class CragSector < ApplicationRecord
     end
   end
 
-  def detail_to_json
-    summary_to_json.merge(
-      {
-        versions_count: versions.count,
-        photo_count: photos.count,
-        creator: user&.summary_to_json(with_avatar: false),
-        history: {
-          created_at: created_at,
-          updated_at: updated_at
-        }
-      }
-    )
-  end
-
   def update_ascents_count!
     self.ascent_users_count = AscentCragRoute.select("COUNT(DISTINCT ascents.user_id) AS count")
                                              .joins(:crag_route)

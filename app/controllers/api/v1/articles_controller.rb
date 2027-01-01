@@ -20,7 +20,7 @@ module Api
 
       def photos
         photos = @article.photos
-        render json: photos.map(&:summary_to_json), status: :ok
+        render json: photos_serializer(photos), status: :ok
       end
 
       def crags

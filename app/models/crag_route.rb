@@ -163,6 +163,7 @@ class CragRoute < ApplicationRecord
     reviews = ascent_crag_routes.visible_in_outdoor_log_book(viewer)
                                 .where.not(private_comment: true)
                                 .where("ascents.comment IS NOT NULL OR ascents.note IS NOT NULL")
+                                .includes(user: { avatar_attachment: :blob })
     reviews.find_each do |ascent|
       if ascent.comment.present?
         ascents << ascent
@@ -240,30 +241,6 @@ class CragRoute < ApplicationRecord
         }
       }
     end
-  end
-
-  def detail_to_json(viewer: nil)
-    summary_to_json.merge(
-      {
-        versions_count: versions.count,
-        sections: sections,
-        ascent_comments: public_ascents(viewer).map do |ascent|
-          {
-            comment: ascent.comment,
-            note: ascent.note,
-            released_at: ascent.released_at,
-            creator: ascent.user&.summary_to_json
-          }
-        end,
-        link_count: links.count,
-        alert_count: alerts.count,
-        creator: user&.summary_to_json(with_avatar: false),
-        history: {
-          created_at: created_at,
-          updated_at: updated_at
-        }
-      }
-    )
   end
 
   def publication_push!(publishable_subject = :new_crag_routes)

@@ -2,6 +2,7 @@
 
 class CragSectorSerializer < BaseSerializer
   belongs_to :crag
+  belongs_to :user
 
   attributes :id,
              :crag_id,
@@ -45,6 +46,21 @@ class CragSectorSerializer < BaseSerializer
       attachments: {
         picture: object.attachment_object(object.photo&.picture, "CragSector_picture")
       }
+    }
+  end
+
+  attribute :versions_count, if: proc { |_object, params| with_details?(params, :CragSector) } do |object|
+    object.versions.count
+  end
+
+  attribute :photo_count, if: proc { |_object, params| with_details?(params, :CragSector) } do |object|
+    object.photos.count
+  end
+
+  attribute :history, if: proc { |_object, params| with_details?(params, :CragSector) } do |object|
+    {
+      created_at: object.created_at,
+      updated_at: object.updated_at
     }
   end
 end

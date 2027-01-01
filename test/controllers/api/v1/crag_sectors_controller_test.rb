@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class CragSectorsControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @crag = crags(:rocher_des_aures)
         @crag_sector = crag_sectors(:sector_one)
@@ -16,12 +19,33 @@ module Api
         get api_v1_crag_crag_sectors_url(@crag), headers: @user_headers
 
         assert_response :success
+        data = response.parsed_body["data"]
+
+        assert_equal @crag.crag_sectors.order(:name).ids, data.map { |sector| sector["id"].to_i }
+        assert data.first["attributes"].key?("photo")
+        assert_not data.first["attributes"].key?("photo_count")
+      end
+
+      test "index should run the same number of queries whatever the number of sectors" do
+        request = -> { get api_v1_crag_crag_sectors_url(@crag), headers: @user_headers }
+
+        assert_constant_query_count(request) do
+          3.times { |index| CragSector.create!(name: "Sector #{index}", crag: @crag, latitude: 44.4, longitude: 5) }
+        end
       end
 
       test "should show crag_sector" do
-        get api_v1_crag_sector_url(@crag_sector), headers: @user_headers
+        { @user_headers => 1, api_access_token_headers => 0 }.each do |headers, level|
+          get api_v1_crag_sector_url(@crag_sector), headers: headers
 
-        assert_response :success
+          assert_response :success
+          attributes = response.parsed_body["data"]["attributes"]
+          crag = response.parsed_body["included"].find { |item| item["type"] == "crag" }["attributes"]
+
+          assert(%w[versions_count photo_count history photo].all? { |key| attributes.key?(key) })
+          assert_equal %w[cover static_map static_map_banner], crag["attachments"].keys.sort
+          assert_equal level, crag["current_user"]["grade_protection"]["level"]
+        end
       end
 
       test "should get versions" do
@@ -34,6 +58,18 @@ module Api
         get photos_api_v1_crag_sector_url(@crag_sector), headers: @user_headers
 
         assert_response :success
+      end
+
+      test "photos should run the same number of queries whatever the number of photos" do
+        routes = Array.new(4) do |index|
+          CragRoute.create!(name: "Route #{index}", crag: @crag, crag_sector: @crag_sector, climbing_type: "sport_climbing", sections: [ { "grade" => "6a" } ])
+        end
+        add_photo(routes.first)
+
+        assert_constant_query_count(-> { get photos_api_v1_crag_sector_url(@crag_sector), headers: @user_headers }) do
+          routes.drop(1).each { |route| add_photo(route) }
+        end
+        assert_equal 4, response.parsed_body["data"].size
       end
 
       test "should get videos" do
@@ -150,6 +186,14 @@ module Api
             as: :json
 
         assert_response :unauthorized
+      end
+
+      private
+
+      def add_photo(illustrable)
+        photo = Photo.new(illustrable: illustrable, user: users(:normal_user))
+        photo.picture.attach(io: Rails.root.join("test/fixtures/files/image.jpg").open, filename: "image.jpg", content_type: "image/jpeg")
+        photo.save!
       end
     end
   end

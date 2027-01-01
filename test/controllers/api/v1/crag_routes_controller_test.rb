@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class CragRoutesControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @crag = crags(:rocher_des_aures)
         @crag_route = crag_routes(:route_one)
@@ -24,7 +27,7 @@ module Api
 
         assert_response :success
 
-        body = response.parsed_body
+        body = response.parsed_body["data"]
         route_ids = body.map { |route| route["id"].to_i }
 
         assert_equal [
@@ -39,7 +42,7 @@ module Api
 
         assert_response :success
 
-        body = response.parsed_body
+        body = response.parsed_body["data"]
         route_ids = body.map { |route| route["id"].to_i }
 
         assert_equal [
@@ -52,7 +55,7 @@ module Api
 
         assert_response :success
 
-        body = response.parsed_body
+        body = response.parsed_body["data"]
         route_ids = body.map { |route| route["id"].to_i }
 
         assert_equal [
@@ -67,7 +70,7 @@ module Api
 
         assert_response :success
 
-        body = response.parsed_body
+        body = response.parsed_body["data"]
         route_ids = body.map { |route| route["id"].to_i }
 
         assert_equal [
@@ -78,9 +81,55 @@ module Api
       end
 
       test "should show crag_route" do
-        get api_v1_crag_route_url(@crag_route), headers: @user_headers
+        attributes = show_attributes(@user_headers)
 
-        assert_response :success
+        assert_equal @crag_route.sections, attributes["sections"]
+        assert_equal @crag_route.grade_to_s, attributes["grade_to_s"]
+        assert_not attributes["masked"]
+        assert(%w[versions_count link_count alert_count ascent_comments history photo].all? { |key| attributes.key?(key) })
+
+        crag = response.parsed_body["included"].find { |item| item["type"] == "crag" }["attributes"]
+
+        assert_equal %w[cover static_map static_map_banner], crag["attachments"].keys.sort
+        assert_equal({ "level" => 1, "required_level" => 1, "need_level_up" => false }, crag["current_user"]["grade_protection"])
+      end
+
+      test "show and random should hide the grades, including those of the sections, from visitors" do
+        [ api_v1_crag_route_url(@crag_route), random_api_v1_crag_routes_url ].each do |url|
+          get url, headers: api_access_token_headers
+
+          assert_response :success
+          attributes = response.parsed_body["data"]["attributes"]
+
+          assert attributes["masked"]
+          assert_nil attributes["grade_gap"]
+          assert_not_empty attributes["sections"]
+          assert(attributes["sections"].all? { |section| section["grade"].nil? && section["grade_value"].nil? && section["climbing_type"].present? })
+        end
+      end
+
+      test "suggested_routes should hide the grades of a crag that requires a declaration" do
+        @crag.update_column(:grade_protection_level, 2)
+        suggested = -> { response.parsed_body["data"].find { |route| route["id"].to_i == crag_routes(:multi_pitch_route).id }["attributes"] }
+
+        get suggested_routes_api_v1_crag_routes_url, headers: @user_headers
+
+        assert suggested.call["masked"]
+
+        UserCragDeclaration.create!(user: users(:normal_user), crag: @crag, declaration_system: "honour")
+        get suggested_routes_api_v1_crag_routes_url, headers: @user_headers
+
+        assert_not suggested.call["masked"]
+        assert_not_nil suggested.call["grade_gap"]
+      end
+
+      test "index should run the same number of queries whatever the number of routes" do
+        request = -> { get api_v1_crag_crag_routes_url(@crag), params: { page: "all" }, headers: @user_headers }
+
+        assert_constant_query_count(request) do
+          sector = CragSector.create!(name: "New sector", crag: @crag, latitude: 44.4, longitude: 5)
+          3.times { |index| CragRoute.create!(name: "Route #{index}", crag: @crag, crag_sector: sector, climbing_type: "sport_climbing", sections: [ { "grade" => "6a" } ]) }
+        end
       end
 
       test "should get versions" do
@@ -107,10 +156,11 @@ module Api
         get photos_api_v1_crag_route_url(@crag_route), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        attributes = response.parsed_body["data"].sole["attributes"]
 
-        assert_kind_of Array, json_response
-        assert_equal 1, json_response.size
+        assert_equal "CragRoute", attributes["illustrable"]["type"]
+        assert_equal @crag.app_path, attributes["illustrable"]["crag"]["app_path"]
+        assert attributes["attachments"]["picture"]["attached"]
       end
 
       test "should get videos" do
@@ -126,9 +176,7 @@ module Api
         get random_api_v1_crag_routes_url, headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
-
-        assert json_response.key?("id")
+        assert response.parsed_body["data"]["attributes"].key?("sections")
       end
 
       test "should search crag_routes" do
@@ -159,7 +207,7 @@ module Api
         get search_by_grades_api_v1_crag_routes_url, params: { grade: "7c" }, headers: @user_headers
 
         assert_response :success
-        body = response.parsed_body
+        body = response.parsed_body["data"]
 
         assert_equal 2, body.length
       end
@@ -168,9 +216,9 @@ module Api
         get search_by_grades_api_v1_crag_routes_url, params: { grade: "7c" }, headers: api_access_token_headers
 
         assert_response :success
-        body = response.parsed_body
+        body = response.parsed_body["data"]
 
-        assert body.all? { |route| route["grade_to_s"].nil? }
+        assert body.all? { |route| route["attributes"]["grade_to_s"].nil? && route["attributes"]["masked"] }
       end
 
       test "should return no content if grade parameter is missing" do
@@ -183,7 +231,7 @@ module Api
         get search_by_grades_api_v1_crag_crag_routes_url(@crag), params: { grade: "6a+" }, headers: @user_headers
 
         assert_response :success
-        body = response.parsed_body
+        body = response.parsed_body["data"]
 
         assert_equal 2, body.length
       end
@@ -193,10 +241,10 @@ module Api
         get search_by_grades_api_v1_crag_sector_crag_routes_url(sector), params: { grade: "7c" }, headers: @user_headers
 
         assert_response :success
-        body = response.parsed_body
+        body = response.parsed_body["data"]
 
         assert_equal 1, body.length
-        assert_equal crag_routes(:route_two).id, body.first["id"]
+        assert_equal crag_routes(:route_two).id, body.first["id"].to_i
       end
 
       test "should search by grades for an area" do
@@ -204,7 +252,7 @@ module Api
         get search_by_grades_api_v1_area_crag_routes_url(area), params: { grade: "6a+" }, headers: @user_headers
 
         assert_response :success
-        body = response.parsed_body
+        body = response.parsed_body["data"]
 
         assert_equal 2, body.length
       end
@@ -213,7 +261,7 @@ module Api
         get search_by_grades_api_v1_crag_crag_routes_url(@crag), params: { grade: "6a 7c" }, headers: @user_headers
 
         assert_response :success
-        body = response.parsed_body
+        body = response.parsed_body["data"]
 
         assert_equal 3, body.length
       end
@@ -222,7 +270,7 @@ module Api
         get search_by_grades_api_v1_crag_crag_routes_url(@crag), params: { grade: "6" }, headers: @user_headers
 
         assert_response :success
-        body = response.parsed_body
+        body = response.parsed_body["data"]
 
         assert_equal 2, body.length
       end
@@ -232,8 +280,8 @@ module Api
 
         assert_response :success
 
-        body = response.parsed_body
-        route_ids = body.pluck("id")
+        body = response.parsed_body["data"]
+        route_ids = body.map { |route| route["id"].to_i }
 
         assert_includes route_ids, crag_routes(:multi_pitch_route).id
         assert_not_includes route_ids, crag_routes(:route_one).id
@@ -335,10 +383,14 @@ module Api
       end
 
       def reviews(headers)
+        show_attributes(headers)["ascent_comments"].pluck("comment")
+      end
+
+      def show_attributes(headers)
         get api_v1_crag_route_url(@crag_route), headers: headers
 
         assert_response :success
-        response.parsed_body["ascent_comments"].pluck("comment")
+        response.parsed_body["data"]["attributes"]
       end
     end
   end

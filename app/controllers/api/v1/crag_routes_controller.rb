@@ -3,6 +3,9 @@
 module Api
   module V1
     class CragRoutesController < ApiController
+      # Everything read by CragRouteSerializer in the lists
+      SERIALIZED_ASSOCIATIONS = [ { crag: :user_crag_declaration, crag_sector: :crag, photo: { picture_attachment: :blob } } ].freeze
+
       before_action :protected_by_super_admin, only: %i[destroy]
       before_action :protected_by_session, only: %i[create update suggested_routes]
       before_action :set_crag_route, only: %i[show photos videos versions update destroy]
@@ -15,7 +18,7 @@ module Api
 
         crag = @crag_sector&.crag || @crag
         order_by = params.fetch(:order_by, "difficulty_desc")
-        order_by = "name" if crag && !user_can_see_grade?(crag) && %w[difficulty_desc order_by].include?(order_by) # If the visitor can not be see grade, we force the list to be sorted by name because the ratings are hidden
+        order_by = "name" if crag && !user_can_see_grade?(crag) && %w[difficulty_desc difficulty_asc].include?(order_by) # If the visitor can not be see grade, we force the list to be sorted by name because the ratings are hidden
 
         order = case order_by
                 when "difficulty_desc"
@@ -31,33 +34,33 @@ module Api
                 end
 
         crag_routes = if @crag
-                        @crag.crag_routes.includes(crag_sector: { photo: { picture_attachment: :blob } }, photo: { picture_attachment: :blob }).order(order)
+                        @crag.crag_routes
                       elsif @crag_sector
-                        @crag_sector.crag_routes.includes(:crag_sector).order(order)
+                        @crag_sector.crag_routes
                       elsif @area
-                        @area.crag_routes.includes(:crag, :crag_sector, photo: { picture_attachment: :blob }, crag: :user_crag_declaration).order(order)
+                        @area.crag_routes
                       else
-                        CragRoute.includes(:crag_sector).where(crag_id: params[:crag_id]).order(order)
+                        CragRoute.where(crag_id: params[:crag_id])
                       end
 
+        crag_routes = crag_routes.order(order)
         crag_routes = crag_routes.page(params.fetch(:page, 1)).per(params.fetch(:page_limit, 25)) if params[:page] != "all"
 
-        render json: routes_summary(crag_routes), status: :ok
+        render json: crag_routes_serializer(crag_routes), status: :ok
       end
 
       def suggested_routes
         ascents_count = AscentCragRoute.where(user_id: @current_user.id).count
         min_max = AscentCragRoute.select("MIN(min_grade_value) AS min_grade_value, MAX(max_grade_value) AS max_grade_value").find_by(user_id: @current_user.id) if ascents_count.positive?
 
-        crag_routes = CragRoute.includes(:crag_sector, :crag)
-                               .where('EXISTS (SELECT * FROM follows WHERE followable_type = "Crag" AND followable_id = crag_routes.crag_id AND follows.user_id = :user_id)', user_id: @current_user.id)
+        crag_routes = CragRoute.where('EXISTS (SELECT * FROM follows WHERE followable_type = "Crag" AND followable_id = crag_routes.crag_id AND follows.user_id = :user_id)', user_id: @current_user.id)
                                .where.not("EXISTS (SELECT * FROM ascents WHERE ascents.crag_route_id = crag_routes.id AND ascents.user_id = :user_id)", user_id: @current_user.id)
         crag_routes = crag_routes.where(max_grade_value: [ min_max[:min_grade_value]..(min_max[:max_grade_value] + 1) ]) if min_max
         crag_routes = crag_routes.order(Arel.sql("ascent_users_count DESC, note_count DESC"))
                                  .page(params.fetch(:page, 1))
                                  .per(params.fetch(:page_limit, 25))
 
-        render json: crag_routes.map { |route| route.summary_to_json(with_crag_in_sector: false) }, status: :ok
+        render json: crag_routes_serializer(crag_routes), status: :ok
       end
 
       def search
@@ -69,8 +72,7 @@ module Api
         page = params.fetch(:page, 1).to_i
         per_page = limit_param(:per_page, 25)
 
-        hits = CragRoute.includes(:crag_sector, crag: { static_map_attachment: :blob, static_map_banner_attachment: :blob })
-                        .includes(crag: :user_crag_declaration)
+        hits = CragRoute.includes(SERIALIZED_ASSOCIATIONS)
         hits = if @crag_sector
                  hits.search(query, filter: "crag_sector_id = #{@crag_sector.id}", page: page, hits_per_page: per_page)
                elsif @crag
@@ -85,7 +87,6 @@ module Api
           {
             include: %i[crag crag_sector],
             params: {
-              include_attachments: { CragRoute: %i[thumbnail] },
               current_user: @current_user
             },
             meta: {
@@ -105,6 +106,8 @@ module Api
         grade_params = params[:grade]
         return head :no_content if grade_params.blank?
 
+        login? # Set Current.user
+
         (1..9).each do |level|
           grade_params = "#{level}a #{level}c+" if grade_params == level.to_s
         end
@@ -114,8 +117,7 @@ module Api
         sql_query = "(crag_routes.min_grade_value BETWEEN :min AND :max) OR (crag_routes.max_grade_value BETWEEN :min AND :max)"
 
         crag_routes = if @crag_sector
-                        CragRoute.includes(:crag)
-                                 .where(crag_sector: @crag_sector)
+                        CragRoute.where(crag_sector: @crag_sector)
                                  .where(sql_query, min: min_grade, max: max_grade)
                                  .order(:min_grade_value)
                       elsif @crag
@@ -124,7 +126,6 @@ module Api
                                  .order(:min_grade_value)
                       elsif @area
                         @area.crag_routes
-                             .includes(:crag)
                              .where(sql_query, min: min_grade, max: max_grade)
                              .order(:min_grade_value)
                       else
@@ -132,7 +133,7 @@ module Api
                                  .order(:min_grade_value)
                       end
 
-        render json: routes_summary(crag_routes), status: :ok
+        render json: crag_routes_serializer(crag_routes), status: :ok
       end
 
       def versions
@@ -145,7 +146,7 @@ module Api
         photos = @crag_route.photos
                             .order(posted_at: :desc)
                             .page(page)
-        render json: photos.map(&:summary_to_json), status: :ok
+        render json: photos_serializer(photos), status: :ok
       end
 
       def videos
@@ -158,44 +159,23 @@ module Api
       end
 
       def random
-        crag_route = CragRoute.order(Arel.sql("RAND()")).first
-        data = crag_route.detail_to_json
-        unless user_can_see_grade?(crag_route.crag)
-          data[:grade_to_s] = nil
-          data[:grade_gap] = nil
-          data[:masked] = true
-        end
-        render json: data, status: :ok
+        login? # Set Current.user
+
+        @crag_route = CragRoute.order(Arel.sql("RAND()")).first
+        render json: crag_route_detail, status: :ok
       end
 
       def show
         login? # Set Current.user
 
-        data = @crag_route.detail_to_json(viewer: @current_user)
-        @crag = @crag_route.crag
-        unless user_can_see_grade?(@crag_route.crag)
-          data[:grade_to_s] = nil
-          data[:grade_gap] = nil
-          data[:masked] = true
-        end
-
-        user_level = 0
-        user_level = @crag.user_crag_declaration&.equivalent_level || 1 if login?
-
-        data[:crag][:current_user] = {
-          grade_protection: {
-            level: user_level,
-            need_level_up: @crag.grade_protection_level > user_level
-          }
-        }
-        render json: data, status: :ok
+        render json: crag_route_detail, status: :ok
       end
 
       def create
         @crag_route = CragRoute.new(crag_route_params)
         @crag_route.user = @current_user
         if @crag_route.save
-          render json: @crag_route.detail_to_json(viewer: @current_user), status: :ok
+          render json: crag_route_detail, status: :ok
         else
           render json: { error: @crag_route.errors }, status: :unprocessable_content
         end
@@ -203,7 +183,7 @@ module Api
 
       def update
         if @crag_route.update(crag_route_params)
-          render json: @crag_route.detail_to_json(viewer: @current_user), status: :ok
+          render json: crag_route_detail, status: :ok
         else
           render json: { error: @crag_route.errors }, status: :unprocessable_content
         end
@@ -216,16 +196,28 @@ module Api
 
       private
 
-      def routes_summary(routes)
-        routes.map do |crag_route|
-          summary = crag_route.summary_to_json(with_crag_in_sector: false)
-          unless user_can_see_grade?(crag_route.crag)
-            summary[:grade_to_s] = nil
-            summary[:grade_gap] = nil
-            summary[:masked] = true
-          end
-          summary
-        end
+      def crag_routes_serializer(crag_routes)
+        serializer(
+          CragRouteSerializer,
+          crag_routes.includes(SERIALIZED_ASSOCIATIONS),
+          { include: %i[crag crag_sector], params: { current_user: @current_user } }
+        )
+      end
+
+      def crag_route_detail
+        serializer(
+          CragRouteSerializer,
+          @crag_route,
+          {
+            include: %i[crag crag_sector user],
+            params: {
+              current_user: @current_user,
+              with_details: [ :CragRoute ],
+              with_photo: true,
+              include_attachments: { Crag: %i[static_map static_map_banner cover] }
+            }
+          }
+        )
       end
 
       def user_can_see_grade?(crag)

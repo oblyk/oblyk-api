@@ -3,6 +3,7 @@
 class CragRouteSerializer < BaseSerializer
   belongs_to :crag
   belongs_to :crag_sector
+  belongs_to :user
 
   attributes :id,
              :name,
@@ -59,6 +60,44 @@ class CragRouteSerializer < BaseSerializer
       attachments: {
         picture: object.attachment_object(object.photo&.picture, "CragRoute_picture")
       }
+    }
+  end
+
+  attribute :sections, if: proc { |_object, params| with_details?(params, :CragRoute) } do |object, params|
+    if grade_masked?(object, params)
+      object.sections.map { |section| section.merge("grade" => nil, "grade_value" => nil) }
+    else
+      object.sections
+    end
+  end
+
+  attribute :ascent_comments, if: proc { |_object, params| with_details?(params, :CragRoute) } do |object, params|
+    object.public_ascents(params[:current_user]).map do |ascent|
+      {
+        comment: ascent.comment,
+        note: ascent.note,
+        released_at: ascent.released_at,
+        user: ascent.user && UserSerializer.new(ascent.user, params: { include_attachments: { User: %i[avatar] } }).flat_hash
+      }
+    end
+  end
+
+  attribute :versions_count, if: proc { |_object, params| with_details?(params, :CragRoute) } do |object|
+    object.versions.count
+  end
+
+  attribute :link_count, if: proc { |_object, params| with_details?(params, :CragRoute) } do |object|
+    object.links.count
+  end
+
+  attribute :alert_count, if: proc { |_object, params| with_details?(params, :CragRoute) } do |object|
+    object.alerts.count
+  end
+
+  attribute :history, if: proc { |_object, params| with_details?(params, :CragRoute) } do |object|
+    {
+      created_at: object.created_at,
+      updated_at: object.updated_at
     }
   end
 

@@ -63,7 +63,7 @@ module Api
       def photos
         page = params.fetch(:page, 1)
         photos = @user.photos.order(posted_at: :desc).page(page)
-        render json: photos.map(&:summary_to_json), status: :ok
+        render json: photos_serializer(photos), status: :ok
       end
 
       def videos

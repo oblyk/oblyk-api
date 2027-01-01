@@ -18,6 +18,18 @@ module Api
         serializer
       end
 
+      def photo_serializer(photo)
+        serializer(
+          PhotoSerializer,
+          photo,
+          { include: [ :user ], params: { with_illustrable: true, include_attachments: { Photo: %i[picture] } } }
+        )
+      end
+
+      def photos_serializer(photos)
+        photo_serializer(photos.includes(:user, illustrable: :crag, picture_attachment: :blob))
+      end
+
       # Number of items asked by the request, for the queries that are not limited by Kaminari
       def limit_param(key, default)
         (params[key].presence || default).to_i.clamp(1, Kaminari.config.max_per_page)

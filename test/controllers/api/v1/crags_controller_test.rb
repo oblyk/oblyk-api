@@ -536,8 +536,8 @@ module Api
         assert_response :success
         json_response = response.parsed_body
 
-        assert_kind_of Array, json_response
-        assert_equal 1, json_response.size
+        assert_equal "jsonapi.org", json_response["json_type"]
+        assert_equal 1, json_response["data"].size
       end
 
       test "should get crag videos" do

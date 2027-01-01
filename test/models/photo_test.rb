@@ -73,16 +73,6 @@ class PhotoTest < ActiveSupport::TestCase
     assert_predicate @photo, :destroyable?
   end
 
-  test "summary_to_json returns correct keys" do
-    json = @photo.summary_to_json
-
-    assert_equal @photo.id, json[:id]
-    assert_equal @photo.description, json[:description]
-    assert_equal @photo.app_path, json[:app_path]
-    assert_not_nil json[:illustrable]
-    assert_not_nil json[:attachments]
-  end
-
   test "publication_push! creates a publication for crag" do
     @photo.posted_at = DateTime.current - 1.day
     assert_difference "Publication.count", 1 do
@@ -94,30 +84,6 @@ class PhotoTest < ActiveSupport::TestCase
     assert_equal "Crag", publication.publishable_type
     assert_equal @photo.illustrable_id, publication.publishable_id
     assert_equal "new_photo", publication.publishable_subject
-  end
-
-  test "detail_to_json exposes illustrable app_path" do
-    assert_equal crags(:rocher_des_aures).app_path, @photo.detail_to_json[:illustrable][:app_path]
-  end
-
-  test "detail_to_json exposes app_path of the illustrable and its crag for a route" do
-    crag_route = crag_routes(:route_two)
-    photo = Photo.create!(user: users(:normal_user), illustrable: crag_route, copyright_by: true)
-    photo.picture.attach(io: Rails.root.join("test/fixtures/files/image.jpg").open, filename: "image.jpg", content_type: "image/jpeg")
-    illustrable = photo.detail_to_json[:illustrable]
-
-    assert_equal crag_route.app_path, illustrable[:app_path]
-    assert_equal crag_route.crag.app_path, illustrable[:crag][:crag][:app_path]
-  end
-
-  test "detail_to_json exposes app_path of the illustrable and its crag for a sector" do
-    crag_sector = crag_sectors(:sector_one)
-    photo = Photo.create!(user: users(:normal_user), illustrable: crag_sector, copyright_by: true)
-    photo.picture.attach(io: Rails.root.join("test/fixtures/files/image.jpg").open, filename: "image.jpg", content_type: "image/jpeg")
-    illustrable = photo.detail_to_json[:illustrable]
-
-    assert_equal crag_sector.app_path, illustrable[:app_path]
-    assert_equal crag_sector.crag.app_path, illustrable[:crag][:crag][:app_path]
   end
 
   test "every allowed illustrable type with a model responds to app_path" do

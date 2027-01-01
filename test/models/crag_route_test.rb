@@ -136,7 +136,6 @@ class CragRouteTest < ActiveSupport::TestCase
 
     assert_equal "hard", @route_one.summary_to_json[:difficulty_appreciation_status]
     assert_in_delta 0.7, @route_one.summary_to_json[:difficulty_appreciation]
-    assert_equal "hard", @route_one.detail_to_json[:difficulty_appreciation_status]
   end
 
   test "crag_app_path points to the route inside its crag page" do

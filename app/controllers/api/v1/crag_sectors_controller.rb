@@ -9,8 +9,16 @@ module Api
       before_action :set_crag, only: %i[index geo_json_around create update]
 
       def index
-        crag_sectors = @crag.crag_sectors.includes(photo: { picture_attachment: :blob }).order(:name)
-        render json: crag_sectors.map(&:summary_to_json), status: :ok
+        login? # Set Current.user
+
+        crag_sectors = @crag.crag_sectors
+                            .includes(crag: [ :user_crag_declaration, { photo: { picture_attachment: :blob } } ], photo: { picture_attachment: :blob })
+                            .order(:name)
+        render json: serializer(
+          CragSectorSerializer,
+          crag_sectors,
+          { include: [ :crag ], params: { current_user: @current_user, with_photo: true } }
+        ), status: :ok
       end
 
       def geo_json_around
@@ -47,17 +55,9 @@ module Api
       end
 
       def show
-        user_level = 0
-        user_level = UserCragDeclaration.order(equivalent_level: :desc).find_by(user: @current_user, crag: @crag_sector.crag)&.equivalent_level || 1 if login?
+        login? # Set Current.user
 
-        data = @crag_sector.detail_to_json
-        data[:crag][:current_user] = {
-          grade_protection: {
-            level: user_level,
-            need_level_up: @crag_sector.crag.grade_protection_level > user_level
-          }
-        }
-        render json: data, status: :ok
+        render json: crag_sector_detail, status: :ok
       end
 
       def versions
@@ -74,7 +74,7 @@ module Api
         )
                       .order(posted_at: :desc)
                       .page(page)
-        render json: photos.map(&:summary_to_json), status: :ok
+        render json: photos_serializer(photos), status: :ok
       end
 
       def videos
@@ -95,7 +95,7 @@ module Api
         @crag_sector.crag = @crag
         @crag_sector.user = @current_user
         if @crag_sector.save
-          render json: @crag_sector.detail_to_json, status: :ok
+          render json: crag_sector_detail, status: :ok
         else
           render json: { error: @crag_sector.errors }, status: :unprocessable_content
         end
@@ -103,7 +103,7 @@ module Api
 
       def update
         if @crag_sector.update(crag_sector_params)
-          render json: @crag_sector.detail_to_json, status: :ok
+          render json: crag_sector_detail, status: :ok
         else
           render json: { error: @crag_sector.errors }, status: :unprocessable_content
         end
@@ -118,6 +118,22 @@ module Api
       end
 
       private
+
+      def crag_sector_detail
+        serializer(
+          CragSectorSerializer,
+          @crag_sector,
+          {
+            include: %i[crag user],
+            params: {
+              current_user: @current_user,
+              with_details: [ :CragSector ],
+              with_photo: true,
+              include_attachments: { Crag: %i[static_map static_map_banner cover] }
+            }
+          }
+        )
+      end
 
       def set_crag_sector
         @crag_sector = CragSector.includes(:user).find params[:id]

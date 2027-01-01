@@ -42,65 +42,12 @@ class Photo < ApplicationRecord
     crag_routes.none? && crag_sectors.none? && crags.none? && areas.none?
   end
 
-  def summary_to_json
-    Rails.cache.fetch("#{cache_key_with_version}/summary_photo", expires_in: 28.days) do
-      detail_to_json
-    end
-  end
-
   def copy
     copies = []
     copies << "BY" if copyright_by
     copies << "NC" if copyright_nc
     copies << "ND" if copyright_nd
     copies.join " - "
-  end
-
-  def detail_to_json
-    illustrable_json = {
-      type: illustrable_type,
-      id: illustrable.id,
-      name: illustrable.rich_name,
-      slug_name: illustrable.slug_name,
-      app_path: illustrable.app_path,
-      location: illustrable.location
-    }
-    if %w[CragSector CragRoute].include? illustrable_type
-      illustrable_json[:crag] =
-        {
-          crag: {
-            id: illustrable.crag.id,
-            name: illustrable.crag.name,
-            slug_name: illustrable.crag.slug_name,
-            app_path: illustrable.crag.app_path
-          }
-        }
-    end
-    {
-      id: id,
-      description: description,
-      app_path: app_path,
-      exif_model: exif_model,
-      exif_make: exif_make,
-      source: source,
-      alt: alt,
-      copyright_by: copyright_by,
-      copyright_nc: copyright_nc,
-      copyright_nd: copyright_nd,
-      copy: copy,
-      photo_height: photo_height,
-      photo_width: photo_width,
-      likes_count: likes_count,
-      illustrable: illustrable_json,
-      creator: user&.summary_to_json(with_avatar: false),
-      attachments: {
-        picture: attachment_object(picture, "#{illustrable_type}_picture")
-      },
-      history: {
-        created_at: created_at,
-        updated_at: updated_at
-      }
-    }
   end
 
   def publication_push!(publishable_subject = :new_photo)

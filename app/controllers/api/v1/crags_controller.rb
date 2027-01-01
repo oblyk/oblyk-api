@@ -402,7 +402,7 @@ module Api
 
       def photos
         page = params.fetch(:page, 1)
-        photos = Photo.includes(:illustrable, :user, picture_attachment: :blob).where(
+        photos = Photo.where(
           '(illustrable_type = "Crag" AND illustrable_id = :crag_id) OR
            (illustrable_type = "CragSector" AND illustrable_id IN (SELECT id FROM crag_sectors WHERE crag_id = :crag_id)) OR
            (illustrable_type = "CragRoute" AND illustrable_id IN (SELECT id FROM crag_routes WHERE crag_id = :crag_id))',
@@ -410,7 +410,7 @@ module Api
         )
                       .order(posted_at: :desc)
                       .page(page)
-        render json: photos.map(&:summary_to_json), status: :ok
+        render json: photos_serializer(photos), status: :ok
       end
 
       def videos

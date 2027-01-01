@@ -63,7 +63,6 @@ class PhotoSerializerTest < ActiveSupport::TestCase
 
         if serialization["data"]["relationships"]
           relationships = serialization["data"]["relationships"]
-          assert_equal @photo.illustrable_id, relationships["illustrable"]["data"]["id"].to_i if relationships["illustrable"] && relationships["illustrable"]["data"]
           assert_equal @photo.user_id, relationships["user"]["data"]["id"].to_i if relationships["user"] && relationships["user"]["data"]
         end
 
@@ -89,6 +88,22 @@ class PhotoSerializerTest < ActiveSupport::TestCase
           assert_equal "http://test.host/picture.jpg", attributes["attachments"]["picture"]["url"]
         end
       end
+    end
+  end
+
+  test "It contains the illustrable only if specified" do
+    @photo.picture.attach(io: Rails.root.join("test/fixtures/files/image.jpg").open, filename: "image.jpg", content_type: "image/jpeg")
+
+    assert_not PhotoSerializer.new(@photo).flat_hash.key?(:illustrable)
+
+    [ crag_sectors(:sector_one), crag_routes(:route_two) ].each do |illustrable|
+      @photo.illustrable = illustrable
+      json = PhotoSerializer.new(@photo, params: { with_illustrable: true, include_attachments: { Photo: [ :picture ] } }).flat_hash
+
+      assert_equal illustrable.class.name, json[:illustrable][:type]
+      assert_equal illustrable.app_path, json[:illustrable][:app_path]
+      assert_equal illustrable.crag.app_path, json[:illustrable][:crag][:app_path]
+      assert_equal "#{illustrable.class.name}_picture", json[:attachments][:picture][:attachment_type]
     end
   end
 end

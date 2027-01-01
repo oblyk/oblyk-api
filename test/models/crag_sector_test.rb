@@ -96,15 +96,6 @@ class CragSectorTest < ActiveSupport::TestCase
     assert_not_includes json.keys, :crag
   end
 
-  test "detail_to_json returns expected keys" do
-    json = @sector.detail_to_json
-
-    assert_includes json.keys, :versions_count
-    assert_includes json.keys, :photo_count
-    assert_includes json.keys, :creator
-    assert_includes json.keys, :history
-  end
-
   test "update_routes_location! updates routes location" do
     sector = crag_sectors(:sector_one)
     route = CragRoute.new(

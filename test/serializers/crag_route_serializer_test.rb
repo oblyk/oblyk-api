@@ -63,4 +63,21 @@ class CragRouteSerializerTest < ActiveSupport::TestCase
   test "It contains the crag_app_path attribute" do
     assert_equal @crag_route.crag_app_path, @serialization["data"]["attributes"]["crag_app_path"]
   end
+
+  test "It contains the details only if specified" do
+    assert_not @serialization["data"]["attributes"].key?("sections")
+
+    json = CragRouteSerializer.new(@crag_route, params: { current_user: @user, with_details: [ :CragRoute ] }).flat_hash
+
+    assert_empty %i[sections ascent_comments versions_count link_count alert_count history] - json.keys
+  end
+
+  test "It hides the grades of the sections when they are protected" do
+    @crag_route.crag.grade_protection_level = 1
+    json = CragRouteSerializer.new(@crag_route, params: { with_details: [ :CragRoute ] }).flat_hash
+
+    assert json[:masked]
+    assert_equal([ nil ], json[:sections].pluck(:grade))
+    assert_equal "6a", @crag_route.sections.first["grade"], "the record must not be changed"
+  end
 end

@@ -11,11 +11,11 @@ module Api
 
       def index
         photos = Photo.where(id: params[:photo_ids])
-        render json: photos.map(&:summary_to_json), status: :ok
+        render json: photos_serializer(photos), status: :ok
       end
 
       def show
-        render json: @photo.detail_to_json, status: :ok
+        render json: photo_serializer(@photo), status: :ok
       end
 
       def create
@@ -23,7 +23,7 @@ module Api
         @photo = Photo.new(photo_params)
         @photo.user = @current_user
         if @photo.save
-          render json: @photo.detail_to_json, status: :ok
+          render json: photo_serializer(@photo), status: :ok
         else
           render json: { error: @photo.errors }, status: :unprocessable_content
         end
@@ -31,7 +31,7 @@ module Api
 
       def update
         if @photo.update(photo_params)
-          render json: @photo.detail_to_json, status: :ok
+          render json: photo_serializer(@photo), status: :ok
         else
           render json: { error: @photo.errors }, status: :unprocessable_content
         end

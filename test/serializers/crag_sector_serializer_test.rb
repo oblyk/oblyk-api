@@ -36,4 +36,11 @@ class CragSectorSerializerTest < ActiveSupport::TestCase
 
     assert_equal "CragSector_picture", photo[:attachments][:picture][:attachment_type]
   end
+
+  test "It contains the details only if specified" do
+    detail_keys = %i[versions_count photo_count history]
+
+    assert_empty detail_keys & CragSectorSerializer.new(@crag_sector).flat_hash.keys
+    assert_empty detail_keys - CragSectorSerializer.new(@crag_sector, params: { with_details: [ :CragSector ] }).flat_hash.keys
+  end
 end

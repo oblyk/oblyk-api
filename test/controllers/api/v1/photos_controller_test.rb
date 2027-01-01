@@ -35,6 +35,7 @@ module Api
         get api_v1_photos_url, params: { photo_ids: [ photo.id ] }, headers: @user_headers
 
         assert_response :success
+        assert_equal [ photo.id ], response.parsed_body["data"].map { |item| item["id"].to_i }
       end
 
       test "should show photo" do
@@ -43,7 +44,9 @@ module Api
         assert_response :success
         json_response = response.parsed_body
 
-        assert_equal @photo.id, json_response["id"]
+        assert_equal @photo.id, json_response["data"]["id"].to_i
+        assert_equal @crag.app_path, json_response["data"]["attributes"]["illustrable"]["app_path"]
+        assert_equal @user.uuid, json_response["included"].sole["attributes"]["uuid"]
       end
 
       test "should create photo" do
