@@ -11,29 +11,44 @@ class DepartmentTest < ActiveSupport::TestCase
     assert_predicate @department, :valid?
   end
 
-  test "summary_to_json returns correct keys" do
-    summary = @department.summary_to_json
-
-    assert_equal @department.id, summary[:id]
-    assert_equal @department.name, summary[:name]
-    assert_equal @department.slug_name, summary[:slug_name]
-    assert_equal @department.department_number, summary[:department_number]
-    assert_equal @department.country.id, summary[:country][:id]
-  end
-
-  test "detail_to_json returns complex figures" do
-    detail = @department.detail_to_json
-
-    assert_equal @department.id, detail[:id]
-    assert_includes detail.keys, :towns
-    assert_includes detail.keys, :guide_book_papers
-    assert_includes detail.keys, :figures
-
-    figures = detail[:figures]
+  test "figures counts the crags, crag routes and gyms" do
+    figures = @department.figures
 
     assert_equal @department.crags.count, figures[:crags][:count][:all]
     assert_equal @department.gyms.count, figures[:gyms][:count][:all]
     assert_equal @department.crag_routes.count, figures[:crag_routes][:count][:all]
+  end
+
+  test "figures exposes the hardest route with its crag" do
+    hardest = @department.figures[:crag_routes][:hardest_sport_climbing]
+    crag_route = CragRoute.find(hardest[:id])
+
+    assert_equal @department.crag_routes.where(climbing_type: "sport_climbing").maximum(:max_grade_value), hardest[:grade_gap][:max_grade_value]
+    assert_equal crag_route.app_path, hardest[:app_path]
+    assert_equal crag_route.crag.name, hardest[:crag][:name]
+    assert_equal crag_route.crag.app_path, hardest[:crag][:app_path]
+  end
+
+  test "figures has no hardest route without crag" do
+    department = Department.create!(name: "Vide", slug_name: "vide", department_number: "99", country: countries(:france))
+
+    assert_nil department.figures[:crag_routes][:hardest_bouldering]
+  end
+
+  test "town_list is sorted by name" do
+    assert_equal %w[Beaufort Valence], @department.town_list.pluck(:name)
+  end
+
+  test "guide_book_papers lists the latest editions once" do
+    guide_book = guide_book_papers(:guide_book_2024)
+    GuideBookPaperCrag.where(guide_book_paper: guide_book).delete_all
+    @department.crags.limit(2).each { |crag| GuideBookPaperCrag.insert!({ crag_id: crag.id, guide_book_paper_id: guide_book.id }) }
+
+    assert_equal 1, @department.guide_book_papers.pluck(:id).count(guide_book.id)
+
+    guide_book.update_column(:next_guide_book_paper_id, GuideBookPaper.where.not(id: guide_book.id).pick(:id))
+
+    assert_not_includes @department.guide_book_papers.pluck(:id), guide_book.id
   end
 
   test "to_geo_json returns geojson format" do

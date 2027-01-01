@@ -24,6 +24,8 @@ class Town < ApplicationRecord
   has_one :country, through: :department
   has_many :town_json_objects
 
+  MAX_DIST = 50
+
   attr_accessor :dist_around
 
   def app_path
@@ -54,23 +56,8 @@ class Town < ApplicationRecord
     Gym.geo_search(latitude, longitude, dist_around)
   end
 
-  def summary_to_json
-    Rails.cache.fetch("#{cache_key_with_version}/summary_town", expires_in: 28.days) do
-      {
-        id: id,
-        name: name,
-        app_path: app_path,
-        slug_name: slug_name,
-        latitude: latitude,
-        longitude: longitude,
-        town_code: town_code,
-        zipcode: zipcode,
-        department: department.summary_to_json
-      }
-    end
-  end
-
-  def detail_to_json(dist)
+  # Crags, gyms and guide books around the town: heavy, stored in TownJsonObject for the default distance
+  def around(dist)
     self.dist_around = dist
 
     nearest_gym = nil
@@ -169,35 +156,48 @@ class Town < ApplicationRecord
       end
     end
 
-    summary_to_json.merge(
-      {
-        dist: dist,
-        crags: {
-          nearest: nearest_crag,
-          nearest_dist: nearest_crag_dist,
-          crag_count_around: around_crags.size,
-          crag_count_by_climbing_types: climbing_types,
-          route_figures: around_crags.size.positive? ? route_figures : nil,
-          crag_with_levels: crag_with_levels
-        },
-        gyms: {
-          nearest: nearest_gym,
-          nearest_dist: nearest_gym_dist,
-          around: around_gyms
-        },
-        guide_book_papers: guide_book_papers
-      }
-    )
+    {
+      dist: dist,
+      crags: {
+        nearest: nearest_crag,
+        nearest_dist: nearest_crag_dist,
+        crag_count_around: around_crags.size,
+        crag_count_by_climbing_types: climbing_types,
+        route_figures: around_crags.size.positive? ? route_figures : nil,
+        crag_with_levels: crag_with_levels
+      },
+      gyms: {
+        nearest: nearest_gym,
+        nearest_dist: nearest_gym_dist,
+        around: around_gyms
+      },
+      guide_book_papers: guide_book_papers
+    }
   end
 
+  # Last stored version, even if it is outdated
+  def stored_around
+    town_json_objects.where(dist: default_dist).order(version_date: :desc).first
+  end
+
+  # The previous version stays readable while the new one is computed.
+  # The date is the one of the beginning: a crag changed in the meantime must trigger a new version.
   def historize!
-    touch
-    reload
-    historize_date = updated_at
+    historize_date = Time.current.change(usec: 0)
     dist = default_dist
-    town_json_object = TownJsonObject.find_or_initialize_by town: self, dist: dist
-    town_json_object.json_object = detail_to_json dist
-    town_json_object.version_date = historize_date
-    town_json_object.save!
+    json_object = around(dist)
+
+    transaction do
+      touch(time: historize_date)
+      town_json_object = TownJsonObject.find_or_initialize_by(town: self, dist: dist)
+      town_json_object.update!(json_object: json_object, version_date: historize_date)
+    end
+  end
+
+  # At most one job per hour and per town: these pages are mostly visited by robots
+  def historize_later
+    return unless Rails.cache.write("town-#{id}/historize_later", true, unless_exist: true, expires_in: 1.hour)
+
+    HistorizeTownJob.perform_later(id)
   end
 end

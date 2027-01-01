@@ -6,11 +6,11 @@ module Api
       before_action :set_countries, only: %i[show geo_json route_figures]
 
       def index
-        render json: Country.all.map(&:summary_to_json), status: :ok
+        render json: serializer(CountrySerializer, Country.all), status: :ok
       end
 
       def show
-        render json: @country.detail_to_json, status: :ok
+        render json: serializer(CountrySerializer, @country), status: :ok
       end
 
       def route_figures
@@ -41,6 +41,8 @@ module Api
 
       def set_countries
         @country = Country.find_by code_country: params[:id]
+
+        head :not_found unless @country
       end
     end
   end

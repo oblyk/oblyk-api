@@ -7,6 +7,12 @@ class BaseSerializer
     params[:include_attributes]&.fetch(object_key, [])&.include?(attribute)
   end
 
+  # Group of optional attributes, asked with `params: { with_details: [ :Crag ] }`.
+  # The type is named because `params` also apply to included records.
+  def self.with_details?(params, type)
+    params[:with_details]&.include?(type) || false
+  end
+
   ## FLAT HASH
 
   def flat_hash

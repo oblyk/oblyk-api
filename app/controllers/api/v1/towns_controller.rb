@@ -43,15 +43,29 @@ module Api
         longitude = params[:longitude]
         dist = params.fetch(:dist, 10)
 
-        render json: Town.geo_search(latitude, longitude, dist).map(&:summary_to_json), status: :ok
+        towns = Town.includes(department: :country).geo_search(latitude, longitude, dist)
+        render json: serializer(TownSerializer, towns, { include: [ :"department.country" ] }), status: :ok
       end
 
       def show
-        around_dist = params.fetch(:dist, @town.default_dist)
-        historize_version = @town.town_json_objects.find_by dist: @town.default_dist, version_date: @town.updated_at
-        data = historize_version&.json_object || @town.detail_to_json(around_dist)
-        data[:date_version] = @town.updated_at
-        render json: data, status: :ok
+        dist = params[:dist].present? ? params[:dist].to_i.clamp(1, Town::MAX_DIST) : @town.default_dist
+
+        if dist == @town.default_dist
+          stored = @town.stored_around
+          @town.historize_later if stored.nil? || stored.outdated?
+        end
+
+        render json: serializer(
+          TownSerializer,
+          @town,
+          {
+            include: [ :"department.country" ],
+            params: {
+              around: stored&.json_object || @town.around(dist),
+              date_version: stored&.version_date || Time.current
+            }
+          }
+        ), status: :ok
       end
 
       def geo_json

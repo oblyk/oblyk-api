@@ -16,8 +16,8 @@ module Api
         assert_response :success
         json_response = response.parsed_body
 
-        assert_kind_of Array, json_response
-        assert_equal Country.count, json_response.size
+        assert_equal "jsonapi.org", json_response["json_type"]
+        assert_equal Country.count, json_response["data"].size
       end
 
       test "should show country" do
@@ -26,8 +26,14 @@ module Api
         assert_response :success
         json_response = response.parsed_body
 
-        assert_equal @country.name, json_response["name"]
-        assert_equal @country.code_country, json_response["code_country"]
+        assert_equal @country.name, json_response.dig("data", "attributes", "name")
+        assert_equal @country.code_country, json_response.dig("data", "attributes", "code_country")
+      end
+
+      test "should return 404 for an unknown country" do
+        get api_v1_country_url("xx"), headers: @public_headers
+
+        assert_response :not_found
       end
 
       test "should get route figures" do

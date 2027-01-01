@@ -14,40 +14,19 @@ class Department < ApplicationRecord
     "/escalade-en/france/#{department_number}/#{slug_name}"
   end
 
-  def summary_to_json
-    Rails.cache.fetch("#{cache_key_with_version}/summary_department", expires_in: 28.days) do
-      {
-        id: id,
-        app_path: app_path,
-        name: name,
-        slug_name: slug_name,
-        department_number: department_number,
-        name_prefix_type: name_prefix_type,
-        in_sentence_prefix_type: in_sentence_prefix_type,
-        country: country.summary_to_json
-      }
-    end
+  def town_list
+    towns.order(:name).map { |town| { name: town.name, slug_name: town.slug_name, zipcode: town.zipcode } }
   end
 
-  def detail_to_json
-    guide_ids = []
-    crags.includes(:guide_book_papers).find_each do |crag|
-      crag.guide_book_papers.each do |guide|
-        next if guide.next_guide_book_paper_id.present?
-        next if guide_ids.include? guide.id
+  # Latest editions of the guide books covering the crags of the department
+  def guide_book_papers
+    guide_book_paper_crags = GuideBookPaperCrag.where(crag_id: crags.select(:id))
 
-        guide_ids << guide.id
-      end
-    end
-
-    hardest_sport_climbing = crag_routes.where(climbing_type: "sport_climbing").order(max_grade_value: :desc).first
-    hardest_bouldering = crag_routes.where(climbing_type: "bouldering").order(max_grade_value: :desc).first
-
-    guide_books = GuideBookPaper.select(%i[id slug_name name author])
-                                .includes(cover_attachment: :blob)
-                                .where(id: guide_ids)
-                                .order(publication_year: :desc)
-    guide_book_papers = guide_books.map do |guide_book|
+    GuideBookPaper.select(%i[id slug_name name author])
+                  .includes(cover_attachment: :blob)
+                  .where(id: guide_book_paper_crags.select(:guide_book_paper_id), next_guide_book_paper_id: nil)
+                  .order(publication_year: :desc, id: :desc)
+                  .map do |guide_book|
       {
         id: guide_book.id,
         slug_name: guide_book.slug_name,
@@ -58,41 +37,37 @@ class Department < ApplicationRecord
         }
       }
     end
+  end
 
-    summary_to_json.merge(
-      {
-        towns: towns.order(:name).map { |town| { name: town.name, slug_name: town.slug_name, zipcode: town.zipcode } },
-        guide_book_papers: guide_book_papers,
-        figures: {
-          crags: {
-            count: {
-              all: crags.count,
-              types: {
-                sport_climbing: crags.where(sport_climbing: true).count,
-                bouldering: crags.where(bouldering: true).count,
-                multi_pitch: crags.where(multi_pitch: true).count,
-                trad_climbing: crags.where(trad_climbing: true).count,
-                aid_climbing: crags.where(aid_climbing: true).count,
-                deep_water: crags.where(deep_water: true).count,
-                via_ferrata: crags.where(via_ferrata: true).count
-              }
-            }
-          },
-          crag_routes: {
-            count: {
-              all: crag_routes.count
-            },
-            hardest_sport_climbing: hardest_sport_climbing&.summary_to_json,
-            hardest_bouldering: hardest_bouldering&.summary_to_json
-          },
-          gyms: {
-            count: {
-              all: gyms.count
-            }
+  def figures
+    {
+      crags: {
+        count: {
+          all: crags.count,
+          types: {
+            sport_climbing: crags.where(sport_climbing: true).count,
+            bouldering: crags.where(bouldering: true).count,
+            multi_pitch: crags.where(multi_pitch: true).count,
+            trad_climbing: crags.where(trad_climbing: true).count,
+            aid_climbing: crags.where(aid_climbing: true).count,
+            deep_water: crags.where(deep_water: true).count,
+            via_ferrata: crags.where(via_ferrata: true).count
           }
         }
+      },
+      crag_routes: {
+        count: {
+          all: crag_routes.count
+        },
+        hardest_sport_climbing: hardest_crag_route("sport_climbing"),
+        hardest_bouldering: hardest_crag_route("bouldering")
+      },
+      gyms: {
+        count: {
+          all: gyms.count
+        }
       }
-    )
+    }
   end
 
   def to_geo_json
@@ -109,5 +84,15 @@ class Department < ApplicationRecord
       },
       geometry: { type: "Polygon", coordinates: geo_polygon }
     }
+  end
+
+  private
+
+  def hardest_crag_route(climbing_type)
+    crag_route = crag_routes.select("crag_routes.*, crags.name AS crag_name, crags.slug_name AS crag_slug_name")
+                            .where(climbing_type: climbing_type)
+                            .order(max_grade_value: :desc, id: :asc)
+                            .first
+    crag_route_json(crag_route) if crag_route
   end
 end

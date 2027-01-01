@@ -55,4 +55,15 @@ namespace :refresh_data do
 
     out.puts "End"
   end
+
+  # Prepares the pages of the towns that have no stored version, the most populated first
+  # bin/rails "refresh_data:towns[1000]"
+  task :towns, %i[limit out] => :environment do |_t, args|
+    out = args[:out] || $stdout
+
+    town_ids = Town.where.missing(:town_json_objects).order(population: :desc).limit(args[:limit].presence || 1000).ids
+    town_ids.each { |town_id| HistorizeTownJob.perform_later(town_id) }
+
+    out.puts "#{town_ids.size} towns queued"
+  end
 end

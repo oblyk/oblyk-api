@@ -16,14 +16,20 @@ module Api
                                 :name_prefix_type,
                                 :in_sentence_prefix_type,
                                 :country_id,
+                                :created_at,
                                 :updated_at
                               )
+                              .includes(:country)
                               .order(:department_number)
-        render json: departments.map(&:summary_to_json), status: :ok
+        render json: serializer(DepartmentSerializer, departments, { include: [ :country ] }), status: :ok
       end
 
       def show
-        render json: @department.detail_to_json, status: :ok
+        render json: serializer(
+          DepartmentSerializer,
+          @department,
+          { include: [ :country ], params: { with_details: [ :Department ] } }
+        ), status: :ok
       end
 
       def route_figures

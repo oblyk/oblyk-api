@@ -3,6 +3,8 @@
 require "test_helper"
 
 class TownTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @town = towns(:valence)
   end
@@ -34,21 +36,8 @@ class TownTest < ActiveSupport::TestCase
     assert_includes @town.town_json_objects, town_json_objects(:valence_json)
   end
 
-  test "summary_to_json returns correct structure" do
-    json = @town.summary_to_json
-
-    assert_equal @town.id, json[:id]
-    assert_equal @town.name, json[:name]
-    assert_equal @town.slug_name, json[:slug_name]
-    assert_equal @town.latitude.to_f, json[:latitude].to_f
-    assert_equal @town.longitude.to_f, json[:longitude].to_f
-    assert_equal @town.town_code, json[:town_code]
-    assert_equal @town.zipcode, json[:zipcode]
-    assert_not_nil json[:department]
-  end
-
-  test "detail_to_json returns a hash with crags and gyms" do
-    json = @town.detail_to_json(20)
+  test "around returns a hash with crags and gyms" do
+    json = @town.around(20)
 
     assert_equal 20, json[:dist]
     assert json.key?(:crags)
@@ -72,10 +61,10 @@ class TownTest < ActiveSupport::TestCase
     assert_equal beaufort.default_dist, town_json.dist
   end
 
-  test "detail_to_json exposes crags with levels through CragSerializer" do
+  test "around exposes crags with levels through CragSerializer" do
     crag = crags(:rocher_des_aures)
     # Beaufort est à une trentaine de kilomètres du Rocher des Aures
-    json = towns(:beaufort).detail_to_json(50)
+    json = towns(:beaufort).around(50)
     crag_data = json[:crags][:crag_with_levels]["crag-#{crag.id}"]
 
     assert_not_nil crag_data, "Le Rocher des Aures doit être dans le rayon de la ville"
@@ -85,5 +74,32 @@ class TownTest < ActiveSupport::TestCase
     assert_equal crag.seasons, crag_data[:crag][:seasons]
     assert_equal crag.orientations, crag_data[:crag][:orientations]
     assert_operator crag_data[:levels].size, :>, 0
+  end
+
+  test "historize! stores a version that is up to date" do
+    @town.historize!
+
+    assert_not_predicate Town.find(@town.id).stored_around, :outdated?
+  end
+
+  test "historize! keeps the previous version readable while the new one is computed" do
+    previous = @town.stored_around
+    updated_at = @town.reload.updated_at
+    compute = lambda do |_dist|
+      assert_equal updated_at, Town.find(@town.id).updated_at
+      assert_equal previous, @town.stored_around
+      { dist: 30 }
+    end
+
+    @town.stub(:around, compute) { @town.historize! }
+
+    assert_equal({ "dist" => 30 }, @town.stored_around.json_object)
+  end
+
+  test "historize_later enqueues only one job per town" do
+    Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new) do
+      assert_enqueued_jobs(1, only: HistorizeTownJob) { 2.times { @town.historize_later } }
+      assert_enqueued_jobs(1, only: HistorizeTownJob) { towns(:beaufort).historize_later }
+    end
   end
 end

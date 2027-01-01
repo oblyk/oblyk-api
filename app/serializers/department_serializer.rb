@@ -16,6 +16,18 @@ class DepartmentSerializer < BaseSerializer
     params[:with_geo_polygon] == true ? object.geo_polygon : nil
   }
 
+  attribute :towns, if: proc { |_object, params| with_details?(params, :Department) } do |object|
+    object.town_list
+  end
+
+  attribute :guide_book_papers, if: proc { |_object, params| with_details?(params, :Department) } do |object|
+    object.guide_book_papers
+  end
+
+  attribute :figures, if: proc { |_object, params| with_details?(params, :Department) } do |object|
+    object.figures
+  end
+
   attribute :history do |object|
     {
       created_at: object.created_at,
