@@ -48,15 +48,6 @@ class GuideBookPaperTest < ActiveSupport::TestCase
     assert_equal @guide_book_paper.editor, summary[:editor]
   end
 
-  test "detail_to_json returns summary merged with more keys" do
-    detail = @guide_book_paper.detail_to_json
-
-    assert_equal @guide_book_paper.id, detail[:id]
-    assert_includes detail.keys, :photos_count
-    assert_includes detail.keys, :crags_count
-    assert_includes detail.keys, :links_count
-  end
-
   test "all_photos_count returns sum of photos" do
     assert_equal 0, @guide_book_paper.all_photos_count
 

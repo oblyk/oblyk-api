@@ -30,6 +30,23 @@ class HistorizeTownJobTest < ActiveJob::TestCase
     assert_equal @town.id, town_json_object.town_id
     assert_not_nil town_json_object.json_object
   end
+
+  test "it retries when another job has just stored the same version" do
+    calls = 0
+    historize = lambda do
+      calls += 1
+      raise ActiveRecord::RecordNotUnique, "Duplicate entry" if calls == 1
+    end
+
+    @town.stub(:historize!, historize) do
+      Town.stub(:find, @town) do
+        perform_enqueued_jobs { HistorizeTownJob.perform_later(@town.id) }
+      end
+    end
+
+    assert_equal 2, calls
+  end
+
   test "it raises error if town does not exist" do
     assert_raises(ActiveRecord::RecordNotFound) do
       HistorizeTownJob.perform_now(0)

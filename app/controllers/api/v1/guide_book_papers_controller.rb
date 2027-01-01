@@ -8,20 +8,22 @@ module Api
 
       before_action :protected_by_super_admin, only: %i[destroy]
       before_action :protected_by_session, only: %i[create update add_crag remove_crag add_cover remove_cover]
+      before_action :login?, only: %i[crags crags_figures alternatives around]
       before_action :set_guide_book_paper, only: %i[crags crags_figures photos links versions geo_json alternatives show update destroy add_crag remove_crag add_cover remove_cover articles]
 
       def index
         order = params.fetch(:order, "publication_year")
         crag_id = params.fetch :crag_id, nil
-        guide_book_papers = GuideBookPaper.includes(cover_attachment: :blob)
-        guide_book_papers = guide_book_papers.where(guide_book_paper_crags: { crag_id: params[:crag_id] }) if crag_id
+        guide_book_papers = GuideBookPaper.all
+        guide_book_papers = guide_book_papers.joins(:guide_book_paper_crags).where(guide_book_paper_crags: { crag_id: params[:crag_id] }) if crag_id
 
-        guide_book_papers = guide_book_papers.order(publication_year: :desc, id: :asc) if order == "publication_year"
-        guide_book_papers = guide_book_papers.order(follows_count: :desc, id: :asc) if order == "popularity"
-        guide_book_papers = guide_book_papers.order(name: :asc, id: :asc) if order == "name"
-        guide_book_papers = guide_book_papers.page(params[:page]).per(params.fetch(:per_page, 25)) if params[:page].present?
+        guide_book_papers = guide_book_papers.order(publication_year: :desc) if order == "publication_year"
+        guide_book_papers = guide_book_papers.order(follows_count: :desc) if order == "popularity"
+        guide_book_papers = guide_book_papers.order(name: :asc) if order == "name"
+        # Always sorted by id in the end, so that a guide book is never on two pages
+        guide_book_papers = guide_book_papers.order(:id).page(params[:page]).per(limit_param(:per_page, 25))
 
-        render json: guide_book_papers.map(&:summary_to_json), status: :ok
+        render json: guide_book_papers_serializer(guide_book_papers), status: :ok
       end
 
       def grouped
@@ -34,17 +36,13 @@ module Api
           guides = GuideBookPaper.includes(cover_attachment: :blob).order(publication_year: direction)
           guides.each do |guide|
             groups["year-#{guide.publication_year}"] ||= { title: guide.publication_year, guides: [] }
-            groups["year-#{guide.publication_year}"][:guides] << guide.summary_to_json
+            groups["year-#{guide.publication_year}"][:guides] << flat_guide(guide)
           end
-          groups.sort_by do |k, _v|
-            key = k || ""
-            direction == "desc" ? key : -key
-          end.to_h
         when "alphabetic"
           guides = GuideBookPaper.includes(cover_attachment: :blob).order(name: direction)
           guides.each do |guide|
             groups[guide.name.first] ||= { title: guide.name.first, guides: [] }
-            groups[guide.name.first][:guides] << guide.summary_to_json
+            groups[guide.name.first][:guides] << flat_guide(guide)
           end
         end
 
@@ -52,8 +50,7 @@ module Api
       end
 
       def crags
-        crags = @guide_book_paper.crags.includes(photo: { picture_attachment: :blob })
-        render json: crags.map(&:summary_to_json), status: :ok
+        render json: crags_serializer(@guide_book_paper.crags), status: :ok
       end
 
       def crags_figures
@@ -161,35 +158,28 @@ module Api
       end
 
       def links
-        links = @guide_book_paper.links.includes(:user)
-        render json: links.map(&:summary_to_json), status: :ok
+        render json: serializer(LinkSerializer, @guide_book_paper.links.includes(:user), { include: [ :user ] }), status: :ok
       end
 
       def articles
-        articles = @guide_book_paper.articles.published
-        render json: articles.map(&:summary_to_json), status: :ok
+        render json: articles_serializer(@guide_book_paper.articles.published), status: :ok
       end
 
       def alternatives
-        alternatives = []
-        @guide_book_paper.crags.includes(photo: :picture_attachment).find_each do |crag|
-          crag_guide = {
-            crag: crag.summary_to_json,
-            guides: []
+        crags = @guide_book_paper.crags.includes(*crag_list_associations, guide_book_papers: { cover_attachment: :blob }).order(:id)
+        alternatives = crags.map do |crag|
+          guides = crag.guide_book_papers.reject { |guide| guide.id == @guide_book_paper.id }
+          {
+            crag: flat_crag(crag),
+            guides: guides.sort_by { |guide| [ -guide.publication_year.to_i, guide.id ] }.map { |guide| flat_guide(guide) }
           }
-          crag.guide_book_papers.includes(cover_attachment: :blob).order(publication_year: :desc).each do |guide|
-            next if guide.id == @guide_book_paper.id
-
-            crag_guide[:guides] << guide.summary_to_json
-          end
-          alternatives << crag_guide
         end
 
         render json: alternatives, status: :ok
       end
 
       def show
-        render json: @guide_book_paper.detail_to_json, status: :ok
+        render json: guide_book_paper_detail, status: :ok
       end
 
       def create
@@ -204,7 +194,7 @@ module Api
               user: @current_user
             )
           end
-          render json: @guide_book_paper.detail_to_json, status: :ok
+          render json: guide_book_paper_detail, status: :ok
         else
           render json: { error: @guide_book_paper.errors }, status: :unprocessable_content
         end
@@ -212,7 +202,7 @@ module Api
 
       def update
         if @guide_book_paper.update(guide_book_params)
-          render json: @guide_book_paper.detail_to_json, status: :ok
+          render json: guide_book_paper_detail, status: :ok
         else
           render json: { error: @guide_book_paper.errors }, status: :unprocessable_content
         end
@@ -233,7 +223,7 @@ module Api
         )
 
         if guide_book_paper_crag.save
-          render json: @guide_book_paper.detail_to_json, status: :ok
+          render json: guide_book_paper_detail, status: :ok
         else
           render json: { error: guide_book_paper_crag.errors }, status: :unprocessable_content
         end
@@ -241,9 +231,10 @@ module Api
 
       def remove_crag
         guide_book_paper_crag = @guide_book_paper.guide_book_paper_crags.find_by crag_id: crag_params[:crag_id]
+        return head :not_found if guide_book_paper_crag.nil?
 
         if guide_book_paper_crag.delete
-          render json: @guide_book_paper.detail_to_json, status: :ok
+          render json: guide_book_paper_detail, status: :ok
         else
           render json: { error: guide_book_paper_crag.errors }, status: :unprocessable_content
         end
@@ -254,7 +245,7 @@ module Api
 
         params[:guide_book_paper][:cover] = convert_image_on_params %i[guide_book_paper cover]
         if @guide_book_paper.update(cover_params)
-          render json: @guide_book_paper.detail_to_json, status: :ok
+          render json: guide_book_paper_detail, status: :ok
         else
           render json: { error: @guide_book_paper.errors }, status: :unprocessable_content
         end
@@ -262,7 +253,7 @@ module Api
 
       def remove_cover
         @guide_book_paper.cover.purge if @guide_book_paper.cover.attached?
-        render json: @guide_book_paper.detail_to_json, status: :ok
+        render json: guide_book_paper_detail, status: :ok
       end
 
       def around
@@ -271,30 +262,17 @@ module Api
         lng = params[:lng]
         dist = params.fetch(:dist, "20").to_i
         dist = 100 if dist > 100
-        guide_ids = []
-        crags_around = Crag.includes(:guide_book_papers).geo_search(lat, lng, dist)
-        crags_around.each do |crag|
-          guide_ids.concat(crag.guide_book_papers.pluck(:id))
-        end
-        guide_book_papers = GuideBookPaper.includes(:crags).where(id: guide_ids)
+        crag_ids = Crag.geo_search(lat, lng, dist).pluck(:id).to_set
+        guide_ids = GuideBookPaperCrag.where(crag_id: crag_ids).distinct.pluck(:guide_book_paper_id)
+        guide_book_papers = GuideBookPaper.includes(cover_attachment: :blob, crags: crag_list_associations).where(id: guide_ids)
 
-        crags_around_ids = crags_around.pluck(:id)
-        guides = []
-        guide_book_papers.each do |guide|
-          crags_in_area = []
-          crags_out_of_area = []
-          guide.crags.each do |crag|
-            if crags_around_ids.include?(crag.id)
-              crags_in_area << crag.summary_to_json
-            else
-              crags_out_of_area << crag.summary_to_json
-            end
-          end
-          guides << {
-            guide: guide.summary_to_json,
+        guides = guide_book_papers.map do |guide|
+          crags_in_area, crags_out_of_area = guide.crags.partition { |crag| crag_ids.include?(crag.id) }
+          {
+            guide: flat_guide(guide),
             geo_json: guide.crags_to_geo_json(minimalistic: minimalistic_geo_json),
-            crags_in_area: crags_in_area,
-            crags_out_of_area: crags_out_of_area
+            crags_in_area: crags_in_area.map { |crag| flat_crag(crag) },
+            crags_out_of_area: crags_out_of_area.map { |crag| flat_crag(crag) }
           }
         end
 
@@ -302,6 +280,23 @@ module Api
       end
 
       private
+
+      def guide_book_paper_detail
+        serializer(
+          GuideBookPaperSerializer,
+          @guide_book_paper,
+          { include: [ :user ], params: { with_details: [ :GuideBookPaper ], include_attachments: { GuideBookPaper: %i[cover] } } }
+        )
+      end
+
+      # For the answers that group guide books and crags, and so are not a list of records
+      def flat_guide(guide)
+        GuideBookPaperSerializer.new(guide, params: guide_book_paper_list_params).flat_hash
+      end
+
+      def flat_crag(crag)
+        CragSerializer.new(crag, params: crag_list_params).flat_hash
+      end
 
       def set_guide_book_paper
         @guide_book_paper = GuideBookPaper.find params[:id]

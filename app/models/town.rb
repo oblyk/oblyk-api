@@ -175,9 +175,10 @@ class Town < ApplicationRecord
     }
   end
 
-  # Last stored version, even if it is outdated
+  # Last stored version, even if it is outdated: `historize!` keeps a single row per distance.
+  # No ORDER BY: MySQL may load `json_object` in its sort buffer and fail with "Out of sort memory"
   def stored_around
-    town_json_objects.where(dist: default_dist).order(version_date: :desc).first
+    town_json_objects.find_by(dist: default_dist)
   end
 
   # The previous version stays readable while the new one is computed.

@@ -31,11 +31,16 @@ module Api
       end
 
       def crags_serializer(crags)
-        serializer(
-          CragSerializer,
-          crags.includes(:user_crag_declaration, photo: { picture_attachment: :blob }, static_map_attachment: :blob, static_map_banner_attachment: :blob),
-          { params: { current_user: @current_user, include_attachments: { Crag: %i[cover static_map static_map_banner] } } }
-        )
+        serializer(CragSerializer, crags.includes(crag_list_associations), { params: crag_list_params })
+      end
+
+      # What a list of crags displays, to be preloaded
+      def crag_list_associations
+        [ :user_crag_declaration, { photo: { picture_attachment: :blob }, static_map_attachment: :blob, static_map_banner_attachment: :blob } ]
+      end
+
+      def crag_list_params
+        { current_user: @current_user, include_attachments: { Crag: %i[cover static_map static_map_banner] } }
       end
 
       def areas_serializer(areas)
@@ -47,11 +52,15 @@ module Api
       end
 
       def guide_book_papers_serializer(guide_book_papers)
-        serializer(
-          GuideBookPaperSerializer,
-          guide_book_papers.includes(cover_attachment: :blob),
-          { params: { include_attachments: { GuideBookPaper: %i[cover] } } }
-        )
+        serializer(GuideBookPaperSerializer, guide_book_papers.includes(cover_attachment: :blob), { params: guide_book_paper_list_params })
+      end
+
+      def guide_book_paper_list_params
+        { include_attachments: { GuideBookPaper: %i[cover] } }
+      end
+
+      def articles_serializer(articles)
+        serializer(ArticleSerializer, articles.includes(cover_attachment: :blob), { params: { include_attachments: { Article: %i[cover] } } })
       end
 
       # Number of items asked by the request, for the queries that are not limited by Kaminari

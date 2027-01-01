@@ -359,7 +359,7 @@ module Api
         guides = papers.map do |paper|
           {
             guide_type: "GuideBookPaper",
-            guide: GuideBookPaperSerializer.new(paper, params: { include_attachments: { GuideBookPaper: %i[cover] } }).flat_hash
+            guide: GuideBookPaperSerializer.new(paper, params: guide_book_paper_list_params).flat_hash
           }
         end
 
@@ -402,8 +402,7 @@ module Api
       end
 
       def articles
-        articles = @crag.articles.published.includes(cover_attachment: :blob)
-        render json: serializer(ArticleSerializer, articles, { params: { include_attachments: { Article: %i[cover] } } }), status: :ok
+        render json: articles_serializer(@crag.articles.published), status: :ok
       end
 
       def route_figures

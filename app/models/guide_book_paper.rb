@@ -119,26 +119,6 @@ class GuideBookPaper < ApplicationRecord
     end
   end
 
-  def detail_to_json
-    summary_to_json.merge(
-      {
-        photos_count: all_photos_count,
-        crags_count: crags.count,
-        links_count: links.count,
-        versions_count: versions.count,
-        articles_count: articles_count,
-        place_of_sales_count: place_of_sales.count,
-        next_guide_book_paper: next_guide_book_paper&.summary_to_json,
-        crags: crags.map { |crag| { id: crag.id, name: crag.name } },
-        creator: user&.summary_to_json(with_avatar: false),
-        history: {
-          created_at: created_at,
-          updated_at: updated_at
-        }
-      }
-    )
-  end
-
   def crags_to_geo_json(minimalistic: false)
     features = crags.map do |crag|
       crag.to_geo_json(minimalistic: minimalistic)

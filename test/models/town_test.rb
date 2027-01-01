@@ -76,6 +76,17 @@ class TownTest < ActiveSupport::TestCase
     assert_operator crag_data[:levels].size, :>, 0
   end
 
+  test "stored_around returns the version stored for the default distance" do
+    TownJsonObject.create!(town: @town, dist: 10, json_object: { dist: 10 }, version_date: 1.day.from_now)
+
+    assert_equal town_json_objects(:valence_json), @town.stored_around
+    assert_nil towns(:beaufort).stored_around
+  end
+
+  test "stored_around does not sort, large json_object would exhaust the MySQL sort buffer" do
+    assert_no_queries_match(/ORDER BY/i) { assert_not_nil @town.stored_around }
+  end
+
   test "historize! stores a version that is up to date" do
     @town.historize!
 

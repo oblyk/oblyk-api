@@ -34,6 +34,13 @@ class GuideBookPaperSerializerTest < ActiveSupport::TestCase
     assert_equal expected_price.to_s, attributes["price"]
   end
 
+  test "It contains the details and the user only if specified" do
+    detail_keys = %i[user photos_count crags_count links_count versions_count articles_count place_of_sales_count crags next_guide_book_paper history]
+
+    assert_empty detail_keys & @serializer.flat_hash.keys
+    assert_empty detail_keys - GuideBookPaperSerializer.new(@guide_book_paper, params: { with_details: [ :GuideBookPaper ] }).flat_hash.keys
+  end
+
   private
 
   def assert_equal_or_nil(expected, actual)
