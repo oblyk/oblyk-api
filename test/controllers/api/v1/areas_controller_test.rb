@@ -142,6 +142,17 @@ module Api
         assert_response :success
       end
 
+      test "should return not found when the crag to remove is not in the area" do
+        assert_no_difference("AreaCrag.count") do
+          delete remove_crag_api_v1_area_url(@area),
+                 params: { area: { crag_id: @crag_orpierre.id } },
+                 headers: @api_headers,
+                 as: :json
+        end
+
+        assert_response :not_found
+      end
+
       test "should not destroy area if not super admin" do
         delete api_v1_area_url(@area), headers: @api_headers, as: :json
 

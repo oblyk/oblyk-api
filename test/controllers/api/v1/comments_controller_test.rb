@@ -47,6 +47,18 @@ module Api
         assert_equal @comment.body, json_response["data"]["attributes"]["body"]
       end
 
+      test "should show a comment on a sector with the photo and the crag of the sector" do
+        sector = @crag.crag_sectors.first
+        comment = Comment.create!(commentable: sector, body: "Nice sector", user: @user)
+        get api_v1_comment_url(comment), headers: @public_headers
+
+        assert_response :success
+        included = response.parsed_body["included"].index_by { |record| record["type"] }
+
+        assert included["crag_sector"]["attributes"]["photo"]["attachments"].key?("picture")
+        assert_equal @crag.name, included["crag"]["attributes"]["name"]
+      end
+
       test "should create comment" do
         assert_difference("Comment.count") do
           post api_v1_comments_url,

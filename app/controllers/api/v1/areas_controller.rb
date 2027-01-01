@@ -157,6 +157,7 @@ module Api
 
       def remove_crag
         area_crag = @area.area_crags.find_by crag_id: crag_params[:crag_id]
+        return head :not_found if area_crag.nil?
 
         if area_crag.delete
           render json: area_detail_serializer(@area), status: :ok

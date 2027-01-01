@@ -33,11 +33,14 @@ module Api
       end
 
       def show
-        render json: serializer(
-          CommentSerializer,
-          @comment,
-          { include: %i[user commentable], params: { include_attachments: { User: %i[avatar] } } }
-        ), status: :ok
+        includes = %i[user commentable]
+        serializer_params = { include_attachments: { User: %i[avatar] } }
+        # The card of a sector displays its photo and the name of its crag
+        if @comment.commentable_type == "CragSector"
+          includes << :"commentable.crag"
+          serializer_params[:with_photo] = true
+        end
+        render json: serializer(CommentSerializer, @comment, { include: includes, params: serializer_params }), status: :ok
       end
 
       def create
