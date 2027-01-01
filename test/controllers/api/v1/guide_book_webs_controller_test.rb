@@ -1,16 +1,25 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class GuideBookWebsControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @user = users(:normal_user)
         @crag = crags(:rocher_des_aures)
         @guide_book_web = guide_book_webs(:guide_book_web_1)
         @user_headers = api_headers(user: :normal_user)
         @admin_headers = api_headers(user: :super_admin_user)
+      end
+
+      test "index should not run a query per guide_book_web" do
+        assert_constant_query_count(-> { get api_v1_guide_book_webs_url, params: { crag_id: @crag.id }, headers: api_access_token_headers }) do
+          [ users(:other_user), users(:super_admin_user) ].each { |user| GuideBookWeb.create!(name: "Topo", url: "https://example.com/topo", crag: @crag, user: user) }
+        end
       end
 
       test "should get index" do
@@ -23,6 +32,11 @@ module Api
         get api_v1_guide_book_web_url(@guide_book_web), headers: @user_headers
 
         assert_response :success
+        json_response = response.parsed_body
+
+        assert_equal "jsonapi.org", json_response["json_type"]
+        assert_equal @guide_book_web.id, json_response["data"]["attributes"]["id"]
+        assert_equal %w[crag user], json_response["included"].pluck("type").sort
       end
 
       test "should create guide_book_web" do

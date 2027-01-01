@@ -21,28 +21,6 @@ class GuideBookPdf < ApplicationRecord
     "/crags/#{crag.id}/#{crag.slug_name}/guide-books"
   end
 
-  def summary_to_json
-    detail_to_json
-  end
-
-  def detail_to_json
-    {
-      id: id,
-      name: name,
-      app_path: app_path,
-      description: description,
-      author: author,
-      publication_year: publication_year,
-      pdf_file: pdf_url,
-      crag: crag.summary_to_json,
-      creator: user&.summary_to_json(with_avatar: false),
-      history: {
-        created_at: created_at,
-        updated_at: updated_at
-      }
-    }
-  end
-
   def pdf_url
     if Rails.application.config.cdn_storage_services.include? Rails.application.config.active_storage.service
       # Use CLOUDFLARE R2 CDN

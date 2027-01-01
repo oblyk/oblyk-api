@@ -6,6 +6,7 @@ class GuideBookPdfSerializer < BaseSerializer
 
   attributes :id,
              :name,
+             :app_path,
              :description,
              :author,
              :publication_year,

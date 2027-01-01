@@ -4,23 +4,24 @@ module Api
   module V1
     class GuideBookPdfsController < ApiController
       before_action :protected_by_session, only: %i[destroy create update]
+      before_action :login?, only: %i[index show]
       before_action :set_guide_book_pdf, only: %i[show update destroy]
       before_action :protected_by_owner, only: %i[destroy update]
 
       def index
-        guide_book_pdfs = GuideBookPdf.where crag_id: params[:crag_id]
-        render json: guide_book_pdfs.map(&:summary_to_json), status: :ok
+        guide_book_pdfs = GuideBookPdf.includes(:crag, :user, pdf_file_attachment: :blob).where(crag_id: params[:crag_id])
+        render json: serializer(GuideBookPdfSerializer, guide_book_pdfs, serializer_options), status: :ok
       end
 
       def show
-        render json: @guide_book_pdf.detail_to_json, status: :ok
+        render json: guide_book_pdf_detail, status: :ok
       end
 
       def create
         @guide_book_pdf = GuideBookPdf.new(guide_book_pdf_params)
         @guide_book_pdf.user = @current_user
         if @guide_book_pdf.save
-          render json: @guide_book_pdf.detail_to_json, status: :ok
+          render json: guide_book_pdf_detail, status: :ok
         else
           render json: { error: @guide_book_pdf.errors }, status: :unprocessable_content
         end
@@ -28,7 +29,7 @@ module Api
 
       def update
         if @guide_book_pdf.update(guide_book_pdf_params)
-          render json: @guide_book_pdf.detail_to_json, status: :ok
+          render json: guide_book_pdf_detail, status: :ok
         else
           render json: { error: @guide_book_pdf.errors }, status: :unprocessable_content
         end
@@ -43,6 +44,14 @@ module Api
       end
 
       private
+
+      def guide_book_pdf_detail
+        serializer(GuideBookPdfSerializer, @guide_book_pdf, serializer_options)
+      end
+
+      def serializer_options
+        { include: %i[crag user], params: { current_user: @current_user } }
+      end
 
       def set_guide_book_pdf
         @guide_book_pdf = GuideBookPdf.find params[:id]

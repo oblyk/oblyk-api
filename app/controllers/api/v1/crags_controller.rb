@@ -376,7 +376,7 @@ module Api
       def guides
         papers = @crag.guide_book_papers.includes(cover_attachment: :blob).order(publication_year: :desc)
         pdfs = @crag.guide_book_pdfs.includes(:user, pdf_file_attachment: :blob)
-        webs = @crag.guide_book_webs
+        webs = @crag.guide_book_webs.includes(:user)
         guides = papers.map do |paper|
           {
             guide_type: "GuideBookPaper",
@@ -387,14 +387,14 @@ module Api
         pdfs.each do |pdf|
           guides << {
             guide_type: "GuideBookPdf",
-            guide: pdf.summary_to_json
+            guide: GuideBookPdfSerializer.new(pdf, include: [ :user ]).flat_hash
           }
         end
 
         webs.each do |web|
           guides << {
             guide_type: "GuideBookWeb",
-            guide: web.summary_to_json
+            guide: GuideBookWebSerializer.new(web, include: [ :user ]).flat_hash
           }
         end
         render json: guides, status: :ok

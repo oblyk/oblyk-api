@@ -25,44 +25,6 @@ class RockBar < ApplicationRecord
     }
   end
 
-  def summary_to_json
-    data = {
-      id: id,
-      app_path: app_path,
-      polyline: polyline,
-      crag_sector_id: crag_sector_id
-    }
-    if crag
-      data[:crag] = {
-        id: crag&.id,
-        name: crag&.name,
-        slug_name: crag&.slug_name
-      }
-    end
-    if crag_sector
-      data[:crag_sector] = {
-        id: crag_sector&.id,
-        name: crag_sector&.name,
-        slug_name: crag_sector&.slug_name
-      }
-    end
-    data
-  end
-
-  def detail_to_json
-    data = summary_to_json
-    data[:crag] = crag.summary_to_json
-    data[:crag_sector] = crag_sector.summary_to_json if crag_sector
-    data.merge(
-      {
-        history: {
-          created_at: created_at,
-          updated_at: updated_at
-        }
-      }
-    )
-  end
-
   private
 
   def revers_lat_lng

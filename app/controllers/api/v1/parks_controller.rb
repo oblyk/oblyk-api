@@ -5,12 +5,13 @@ module Api
     class ParksController < ApiController
       before_action :protected_by_super_admin, only: %i[destroy]
       before_action :protected_by_session, only: %i[create update]
+      before_action :login?, only: %i[index show]
       before_action :set_park, only: %i[show update destroy]
       before_action :set_crag, only: %i[index geo_json_around show create update destroy]
 
       def index
-        parks = @crag.parks
-        render json: parks.map(&:summary_to_json), status: :ok
+        parks = @crag.parks.includes(:user, static_map_attachment: :blob)
+        render json: serializer(ParkSerializer, parks, serializer_options), status: :ok
       end
 
       def geo_json_around
@@ -49,7 +50,7 @@ module Api
       end
 
       def show
-        render json: @park.detail_to_json, status: :ok
+        render json: park_detail, status: :ok
       end
 
       def create
@@ -57,7 +58,7 @@ module Api
         @park.crag = @crag
         @park.user = @current_user
         if @park.save
-          render json: @park.detail_to_json, status: :ok
+          render json: park_detail, status: :ok
         else
           render json: { error: @park.errors }, status: :unprocessable_content
         end
@@ -65,7 +66,7 @@ module Api
 
       def update
         if @park.update(park_params)
-          render json: @park.detail_to_json, status: :ok
+          render json: park_detail, status: :ok
         else
           render json: { error: @park.errors }, status: :unprocessable_content
         end
@@ -80,6 +81,20 @@ module Api
       end
 
       private
+
+      def park_detail
+        serializer(ParkSerializer, @park, serializer_options)
+      end
+
+      def serializer_options
+        {
+          include: %i[crag user],
+          params: {
+            include_attachments: { Park: %i[static_map] },
+            current_user: @current_user
+          }
+        }
+      end
 
       def set_park
         @park = Park.find params[:id]

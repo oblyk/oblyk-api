@@ -21,26 +21,6 @@ class GuideBookWeb < ApplicationRecord
     "/crags/#{crag.id}/#{crag.slug_name}/guide-books"
   end
 
-  def summary_to_json
-    detail_to_json
-  end
-
-  def detail_to_json
-    {
-      id: id,
-      name: name,
-      app_path: app_path,
-      url: url,
-      publication_year: publication_year,
-      crag: crag.summary_to_json,
-      user: user&.summary_to_json(with_avatar: false),
-      history: {
-        created_at: created_at,
-        updated_at: updated_at
-      }
-    }
-  end
-
   def publication_push!(publishable_subject = :new_guide_book_web)
     publication = Publication.new(
       publishable_id: crag_id,

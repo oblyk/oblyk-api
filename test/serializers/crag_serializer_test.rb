@@ -103,4 +103,14 @@ class CragSerializerTest < ActiveSupport::TestCase
     assert_equal @crag.seasons, attributes["seasons"]
     assert_equal @crag.sport_climbing, attributes["sport_climbing"]
   end
+
+  test "It contains the photo only if specified" do
+    crag = crags(:rocher_des_aures)
+
+    assert_not CragSerializer.new(crag).serializable_hash[:data][:attributes].key?(:photo)
+
+    photo = CragSerializer.new(crag, { params: { with_photo: true } }).serializable_hash[:data][:attributes][:photo]
+
+    assert_equal "Crag_picture", photo[:attachments][:picture][:attachment_type]
+  end
 end

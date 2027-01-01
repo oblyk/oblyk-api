@@ -43,31 +43,4 @@ class PlaceOfSale < ApplicationRecord
     end
     features
   end
-
-  def summary_to_json
-    detail_to_json
-  end
-
-  def detail_to_json
-    {
-      id: id,
-      name: name,
-      url: url,
-      description: description,
-      latitude: latitude,
-      longitude: longitude,
-      code_country: code_country,
-      country: country,
-      postal_code: postal_code,
-      city: city,
-      region: region,
-      address: address,
-      guide_book_paper_id: guide_book_paper_id,
-      creator: user&.summary_to_json,
-      history: {
-        created_at: created_at,
-        updated_at: updated_at
-      }
-    }
-  end
 end

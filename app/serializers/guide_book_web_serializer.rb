@@ -6,6 +6,7 @@ class GuideBookWebSerializer < BaseSerializer
 
   attributes :id,
              :name,
+             :app_path,
              :url,
              :publication_year
 

@@ -508,10 +508,13 @@ module Api
         pdfs = json_response.select { |g| g["guide_type"] == "GuideBookPdf" }
 
         assert_equal 2, pdfs.size
+        assert_includes pdfs.map { |pdf| pdf["guide"]["user"]&.fetch("uuid") }, users(:normal_user).uuid
+        assert(pdfs.all? { |pdf| pdf["guide"]["pdf_url"].present? })
 
         webs = json_response.select { |g| g["guide_type"] == "GuideBookWeb" }
 
         assert_equal 2, webs.size
+        assert_includes webs.map { |web| web["guide"]["user"]&.fetch("uuid") }, users(:normal_user).uuid
       end
 
       test "should get crag photos" do

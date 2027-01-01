@@ -19,4 +19,21 @@ class CragSectorSerializerTest < ActiveSupport::TestCase
   test "It contains the crag_app_path attribute" do
     assert_equal @crag_sector.crag_app_path, @serialization["data"]["attributes"]["crag_app_path"]
   end
+
+  test "It contains the routes figures" do
+    assert_equal({ "count" => @crag_sector.crag_routes_count, "grade" => {
+      "min_value" => @crag_sector.min_grade_value,
+      "max_value" => @crag_sector.max_grade_value,
+      "max_text" => @crag_sector.max_grade_text,
+      "min_text" => @crag_sector.min_grade_text
+    } }, @serialization["data"]["attributes"]["routes_figures"])
+  end
+
+  test "It contains the photo only if specified" do
+    assert_not @serialization["data"]["attributes"].key?("photo")
+
+    photo = CragSectorSerializer.new(@crag_sector, { params: { with_photo: true } }).serializable_hash[:data][:attributes][:photo]
+
+    assert_equal "CragSector_picture", photo[:attachments][:picture][:attachment_type]
+  end
 end

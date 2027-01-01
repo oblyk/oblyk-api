@@ -32,26 +32,4 @@ class RockBarTest < ActiveSupport::TestCase
 
     assert_equal [ first_coord[1], first_coord[0] ], geo_json[:geometry][:coordinates].first
   end
-
-  test "summary_to_json returns correct keys" do
-    summary = @rock_bar.summary_to_json
-
-    assert_equal @rock_bar.id, summary[:id]
-    assert_equal @rock_bar.polyline, summary[:polyline]
-    assert_nil summary[:crag_sector_id]
-    assert_equal @rock_bar.crag.id, summary[:crag][:id]
-  end
-
-  test "detail_to_json returns correct keys" do
-    detail = @rock_bar.detail_to_json
-
-    assert_equal @rock_bar.id, detail[:id]
-    assert_includes detail.keys, :crag
-    assert_includes detail.keys, :history
-
-    @rock_bar.crag_sector = crag_sectors(:sector_one)
-    detail_with_sector = @rock_bar.detail_to_json
-
-    assert_includes detail_with_sector.keys, :crag_sector
-  end
 end

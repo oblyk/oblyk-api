@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class ApproachesControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @crag = crags(:rocher_des_aures)
         @approach = approaches(:approach_one)
@@ -15,13 +18,21 @@ module Api
         @public_headers = api_access_token_headers
       end
 
+      test "index should not run a query per approach" do
+        # insert_all! skips the call to the elevation API
+        assert_constant_query_count(-> { get api_v1_crag_approaches_url(crag_id: @crag.id), headers: @public_headers }) do
+          Approach.insert_all!([ users(:other_user), users(:super_admin_user) ].map { |user| { crag_id: @crag.id, user_id: user.id, polyline: @approach.polyline } })
+        end
+      end
+
       test "should get index" do
         get api_v1_crag_approaches_url(crag_id: @crag.id),
             headers: @public_headers,
             as: :json
 
         assert_response :success
-        assert_equal @crag.approaches.count, response.parsed_body.size
+        assert_equal "jsonapi.org", response.parsed_body["json_type"]
+        assert_equal @crag.approaches.count, response.parsed_body["data"].size
       end
 
       test "should get geo_json_around" do
@@ -44,7 +55,8 @@ module Api
         assert_response :success
         json_response = response.parsed_body
 
-        assert_equal @approach.id, json_response["id"]
+        assert_equal @approach.id, json_response["data"]["attributes"]["id"]
+        assert_equal %w[crag user], json_response["included"].pluck("type").sort
       end
 
       test "should create approach" do

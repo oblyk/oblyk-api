@@ -33,20 +33,6 @@ class GuideBookPdfTest < ActiveSupport::TestCase
     assert_equal @guide_book_pdf.crag.longitude, @guide_book_pdf.longitude
   end
 
-  test "detail_to_json returns correct keys" do
-    json = @guide_book_pdf.detail_to_json
-
-    assert_equal @guide_book_pdf.id, json[:id]
-    assert_equal @guide_book_pdf.name, json[:name]
-    assert_equal @guide_book_pdf.description, json[:description]
-    assert_equal @guide_book_pdf.author, json[:author]
-    assert_equal @guide_book_pdf.publication_year, json[:publication_year]
-    assert_not_nil json[:pdf_file]
-    assert_not_nil json[:crag]
-    assert_not_nil json[:creator]
-    assert_not_nil json[:history]
-  end
-
   test "pdf_url returns a string" do
     assert_kind_of String, @guide_book_pdf.pdf_url
   end

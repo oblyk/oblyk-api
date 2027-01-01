@@ -76,16 +76,4 @@ class ApproachTest < ActiveSupport::TestCase
     assert_equal 120, @approach.positive_drop
     assert_equal(-20, @approach.negative_drop)
   end
-
-  test "detail_to_json returns correct keys" do
-    detail = @approach.detail_to_json
-
-    assert_equal @approach.id, detail[:id]
-    assert_equal @approach.app_path, detail[:app_path]
-    assert_includes detail.keys, :polyline
-    assert_includes detail.keys, :path_metadata
-    assert_includes detail.keys, :elevation
-    assert_includes detail.keys, :crag
-    assert_includes detail.keys, :creator
-  end
 end

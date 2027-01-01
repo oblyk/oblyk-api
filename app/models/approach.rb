@@ -92,36 +92,6 @@ class Approach < ApplicationRecord
     save
   end
 
-  def summary_to_json
-    detail_to_json
-  end
-
-  def detail_to_json
-    {
-      id: id,
-      app_path: app_path,
-      description: description,
-      approach_type: approach_type,
-      polyline: polyline,
-      path_metadata: path_metadata,
-      length: length,
-      walking_time: walking_time,
-      from_park: from_park,
-      elevation: {
-        start: elevation_start,
-        end: elevation_end,
-        positive_drop: positive_drop,
-        negative_drop: negative_drop
-      },
-      crag: crag.summary_to_json,
-      creator: user&.summary_to_json(with_avatar: false),
-      history: {
-        created_at: created_at,
-        updated_at: updated_at
-      }
-    }
-  end
-
   private
 
   def drop_difference(type)

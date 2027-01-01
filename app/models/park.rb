@@ -49,33 +49,6 @@ class Park < ApplicationRecord
     features
   end
 
-  def summary_to_json
-    {
-      id: id,
-      app_path: app_path,
-      description: description,
-      latitude: latitude,
-      longitude: longitude,
-      elevation: elevation,
-      attachments: {
-        static_map: attachment_object(static_map)
-      }
-    }
-  end
-
-  def detail_to_json
-    summary_to_json.merge(
-      {
-        crag: crag.summary_to_json,
-        creator: user&.summary_to_json(with_avatar: false),
-        history: {
-          created_at: created_at,
-          updated_at: updated_at
-        }
-      }
-    )
-  end
-
   private
 
   def historize_static_map

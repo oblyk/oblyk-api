@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class GuideBookPdfsControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @user = users(:normal_user)
         @crag = crags(:rocher_des_aures)
@@ -24,6 +27,14 @@ module Api
         @other_user_headers = api_headers(user: :other_user)
       end
 
+      test "index should not run a query per guide_book_pdf" do
+        assert_constant_query_count(-> { get api_v1_guide_book_pdfs_url, params: { crag_id: @crag.id }, headers: api_access_token_headers }) do
+          [ users(:other_user), users(:super_admin_user) ].each do |user|
+            GuideBookPdf.create!(name: "Topo", crag: @crag, user: user, pdf_file: fixture_file_upload("test/fixtures/files/test.pdf", "application/pdf"))
+          end
+        end
+      end
+
       test "should get index" do
         get api_v1_guide_book_pdfs_url, params: { crag_id: @crag.id }, headers: @user_headers
 
@@ -34,6 +45,11 @@ module Api
         get api_v1_guide_book_pdf_url(@guide_book_pdf), headers: @user_headers
 
         assert_response :success
+        json_response = response.parsed_body
+
+        assert_equal "jsonapi.org", json_response["json_type"]
+        assert_equal @guide_book_pdf.id, json_response["data"]["attributes"]["id"]
+        assert_equal %w[crag user], json_response["included"].pluck("type").sort
       end
 
       test "should create guide_book_pdf" do

@@ -5,11 +5,12 @@ module Api
     class ApproachesController < ApiController
       before_action :protected_by_super_admin, only: %i[destroy]
       before_action :protected_by_session, only: %i[create update]
+      before_action :login?, only: %i[index show]
       before_action :set_crag, only: %i[index geo_json_around show create]
       before_action :set_approach, only: %i[show update destroy]
 
       def index
-        render json: @crag.approaches.map(&:summary_to_json), status: :ok
+        render json: serializer(ApproachSerializer, @crag.approaches.includes(:user), serializer_options), status: :ok
       end
 
       def geo_json_around
@@ -48,7 +49,7 @@ module Api
       end
 
       def show
-        render json: @approach.detail_to_json, status: :ok
+        render json: approach_detail, status: :ok
       end
 
       def create
@@ -57,7 +58,7 @@ module Api
         @approach.user = @current_user
         @approach.crag = @crag
         if @approach.save
-          render json: @approach.detail_to_json, status: :ok
+          render json: approach_detail, status: :ok
         else
           render json: { error: @approach.errors }, status: :unprocessable_content
         end
@@ -66,7 +67,7 @@ module Api
       def update
         @approach.polyline = params[:approach][:polyline]
         if @approach.update(approach_params)
-          render json: @approach.detail_to_json, status: :ok
+          render json: approach_detail, status: :ok
         else
           render json: { error: @approach.errors }, status: :unprocessable_content
         end
@@ -81,6 +82,14 @@ module Api
       end
 
       private
+
+      def approach_detail
+        serializer(ApproachSerializer, @approach, serializer_options)
+      end
+
+      def serializer_options
+        { include: %i[crag user], params: { current_user: @current_user } }
+      end
 
       def set_crag
         @crag = Crag.find params[:crag_id]

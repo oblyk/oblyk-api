@@ -1,14 +1,24 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class WordsControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @word = words(:with_fingers)
         @api_headers = api_headers
         @api_access_token_headers = api_access_token_headers
+      end
+
+      test "index should not run a query per word" do
+        assert_constant_query_count(-> { get api_v1_words_url, headers: @api_access_token_headers }) do
+          Word.create!(name: "Bac", definition: "Une grosse prise", user: users(:other_user))
+          Word.create!(name: "Dalle", definition: "Un mur incliné", user: users(:super_admin_user))
+        end
       end
 
       test "should get index" do

@@ -44,14 +44,4 @@ class PlaceOfSaleTest < ActiveSupport::TestCase
     assert_nil geo_json[:properties][:name]
     assert_equal @place_of_sale.id, geo_json[:properties][:id]
   end
-
-  test "detail_to_json returns expected keys" do
-    json = @place_of_sale.detail_to_json
-
-    assert_equal @place_of_sale.id, json[:id]
-    assert_equal "Vieux Campeur", json[:name]
-    assert_equal @place_of_sale.guide_book_paper_id, json[:guide_book_paper_id]
-    assert json.key?(:creator)
-    assert json.key?(:history)
-  end
 end

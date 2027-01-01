@@ -51,24 +51,4 @@ class ParkTest < ActiveSupport::TestCase
     assert_equal "Feature", geo_json[:type]
     assert_nil geo_json[:properties][:description]
   end
-
-  test "summary_to_json returns correct keys" do
-    summary = @park.summary_to_json
-
-    assert_equal @park.id, summary[:id]
-    assert_equal @park.description, summary[:description]
-    assert_equal @park.latitude, summary[:latitude]
-    assert_equal @park.longitude, summary[:longitude]
-    assert_equal @park.elevation, summary[:elevation]
-    assert_includes summary.keys, :attachments
-  end
-
-  test "detail_to_json returns summary merged with more keys" do
-    detail = @park.detail_to_json
-
-    assert_equal @park.id, detail[:id]
-    assert_includes detail.keys, :crag
-    assert_includes detail.keys, :creator
-    assert_includes detail.keys, :history
-  end
 end

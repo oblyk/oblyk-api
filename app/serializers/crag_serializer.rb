@@ -64,6 +64,15 @@ class CragSerializer < BaseSerializer
     }
   end
 
+  attribute :photo, if: proc { |_object, params| params[:with_photo] == true } do |object|
+    {
+      id: object.photo&.id,
+      attachments: {
+        picture: object.attachment_object(object.photo&.picture, "Crag_picture")
+      }
+    }
+  end
+
   attribute :current_user do |object, params|
     user_level = params[:current_user] ? 1 : 0
     user_level = object.user_crag_declaration.equivalent_level if object.user_crag_declaration

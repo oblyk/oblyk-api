@@ -28,18 +28,6 @@ class GuideBookWebTest < ActiveSupport::TestCase
     assert_equal @guide_book_web.crag.longitude, @guide_book_web.longitude
   end
 
-  test "detail_to_json returns correct keys" do
-    json = @guide_book_web.detail_to_json
-
-    assert_equal @guide_book_web.id, json[:id]
-    assert_equal @guide_book_web.name, json[:name]
-    assert_equal @guide_book_web.url, json[:url]
-    assert_equal @guide_book_web.publication_year, json[:publication_year]
-    assert_not_nil json[:crag]
-    assert_not_nil json[:user]
-    assert_not_nil json[:history]
-  end
-
   test "publication_push! creates a publication" do
     assert_difference "Publication.count", 1 do
       assert_difference "PublicationAttachment.count", 1 do

@@ -9,12 +9,12 @@ module Api
       before_action :protected_by_owner, only: %i[update destroy]
 
       def index
-        place_of_sales = @guide_book_paper.place_of_sales.includes(:user)
-        render json: place_of_sales.map(&:summary_to_json), status: :ok
+        place_of_sales = @guide_book_paper.place_of_sales.includes(user: { avatar_attachment: :blob })
+        render json: serializer(PlaceOfSaleSerializer, place_of_sales, serializer_options), status: :ok
       end
 
       def show
-        render json: @place_of_sale.detail_to_json, status: :ok
+        render json: place_of_sale_detail, status: :ok
       end
 
       def create
@@ -22,7 +22,7 @@ module Api
         @place_of_sale.user = @current_user
         @place_of_sale.guide_book_paper = @guide_book_paper
         if @place_of_sale.save
-          render json: @place_of_sale.detail_to_json, status: :ok
+          render json: place_of_sale_detail, status: :ok
         else
           render json: { error: @place_of_sale.errors }, status: :unprocessable_content
         end
@@ -30,7 +30,7 @@ module Api
 
       def update
         if @place_of_sale.update(place_of_sale_params)
-          render json: @place_of_sale.detail_to_json, status: :ok
+          render json: place_of_sale_detail, status: :ok
         else
           render json: { error: @place_of_sale.errors }, status: :unprocessable_content
         end
@@ -45,6 +45,14 @@ module Api
       end
 
       private
+
+      def place_of_sale_detail
+        serializer(PlaceOfSaleSerializer, @place_of_sale, serializer_options)
+      end
+
+      def serializer_options
+        { include: [ :user ], params: { include_attachments: { User: %i[avatar] } } }
+      end
 
       def set_guide_book_paper
         @guide_book_paper = GuideBookPaper.find params[:guide_book_paper_id]

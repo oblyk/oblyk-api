@@ -1,6 +1,6 @@
 approach_one:
   crag: rocher_des_aures
-  user: herve
+  user: normal_user
   polyline: [[44.469592, 5.058089], [44.470000, 5.060000]]
   length: 200
   approach_type: steep_ascent
