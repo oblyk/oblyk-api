@@ -171,16 +171,6 @@ class CragTest < ActiveSupport::TestCase
     assert_includes summary.keys, :bouldering
   end
 
-  test "detail_to_json returns summary merged with more keys" do
-    detail = @crag.detail_to_json
-
-    assert_equal @crag.id, detail[:id]
-    assert_includes detail.keys, :comment_count
-    assert_includes detail.keys, :link_count
-    assert_includes detail.keys, :all_photos_count
-    assert_includes detail.keys, :all_videos_count
-  end
-
   test "to_geo_json returns geojson format" do
     geo_json = @crag.to_geo_json
 
@@ -270,14 +260,6 @@ class CragTest < ActiveSupport::TestCase
     assert_equal @crag.orientations, json[:orientations]
     # Les booléens d'origine restent exposés (le front les renvoie dans ses formulaires)
     assert(%i[sport_climbing summer north].all? { |key| json.key?(key) })
-  end
-
-  test "detail_to_json exposes computed lists" do
-    json = @crag.detail_to_json
-
-    assert_equal @crag.climbing_types, json[:climbing_types]
-    assert_equal @crag.seasons, json[:seasons]
-    assert_equal @crag.orientations, json[:orientations]
   end
 
   test "to_geo_json exposes climbing_types only when not minimalistic" do

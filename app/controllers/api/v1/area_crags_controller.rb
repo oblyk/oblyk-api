@@ -12,7 +12,7 @@ module Api
         area_crag.user = @current_user
         @area = Area.find area_crag_params[:area_id]
         if area_crag.save
-          render json: @area.detail_to_json, status: :ok
+          render json: area_detail_serializer(@area), status: :ok
         else
           render json: { error: area_crag.errors }, status: :unprocessable_content
         end
@@ -21,7 +21,7 @@ module Api
       def destroy
         @area = @area_crag.area
         if @area_crag.destroy
-          render json: @area.detail_to_json, status: :ok
+          render json: area_detail_serializer(@area), status: :ok
         else
           render json: { error: @area_crag.errors }, status: :unprocessable_content
         end

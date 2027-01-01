@@ -77,28 +77,6 @@ class AreaTest < ActiveSupport::TestCase
     assert_equal crag_easy, @area.easiest_route
   end
 
-  test "summary_to_json returns expected keys" do
-    @area.save
-    json = @area.summary_to_json
-
-    assert_equal @area.id, json[:id]
-    assert_equal @area.name, json[:name]
-    assert_not_nil json[:slug_name]
-    assert_nil json[:photo][:id]
-    assert_includes json.keys, :photo
-  end
-
-  test "detail_to_json returns expected keys" do
-    json = @area.detail_to_json
-
-    assert_equal @area.id, json[:id]
-    assert_equal 1, json[:crags_count]
-    assert_includes json.keys, :routes_figures
-    assert_includes json.keys, :area_crags
-    assert_includes json.keys, :creator
-    assert_includes json.keys, :history
-  end
-
   test "all_photos returns all photos from crags, sectors and routes" do
     assert_kind_of Array, @area.all_photos
   end

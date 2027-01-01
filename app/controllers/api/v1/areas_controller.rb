@@ -5,10 +5,11 @@ module Api
     class AreasController < ApiController
       before_action :protected_by_session, only: %i[create update destroy add_crag remove_crag]
       before_action :protected_by_super_admin, only: %i[destroy]
+      before_action :login?, only: %i[crags crags_figures]
       before_action :set_area, only: %i[show crags crags_figures guide_book_papers geo_json photos add_crag remove_crag update destroy]
 
       def index
-        render json: Area.includes(photo: { picture_attachment: :blob }).all.map(&:summary_to_json), status: :ok
+        render json: areas_serializer(Area.all), status: :ok
       end
 
       def search
@@ -37,8 +38,7 @@ module Api
       end
 
       def crags
-        crags = @area.crags.includes(photo: { picture_attachment: :blob })
-        render json: crags.map(&:summary_to_json), status: :ok
+        render json: crags_serializer(@area.crags), status: :ok
       end
 
       def crags_figures
@@ -55,7 +55,7 @@ module Api
         crags = @area.crags
         guide_book_crags = GuideBookPaperCrag.where(crag_id: crags.pluck(:id))
         guide_books = GuideBookPaper.where(id: guide_book_crags.pluck(:guide_book_paper_id))
-        render json: guide_books.map(&:summary_to_json), status: :ok
+        render json: guide_book_papers_serializer(guide_books), status: :ok
       end
 
       def geo_json
@@ -100,7 +100,7 @@ module Api
       end
 
       def show
-        render json: @area.detail_to_json, status: :ok
+        render json: area_detail_serializer(@area), status: :ok
       end
 
       def photos
@@ -120,7 +120,7 @@ module Api
         @area = Area.new(area_params)
         @area.user = @current_user
         if @area.save
-          render json: @area.detail_to_json, status: :ok
+          render json: area_detail_serializer(@area), status: :ok
         else
           render json: { error: @area.errors }, status: :unprocessable_content
         end
@@ -128,7 +128,7 @@ module Api
 
       def update
         if @area.update(area_params)
-          render json: @area.detail_to_json, status: :ok
+          render json: area_detail_serializer(@area), status: :ok
         else
           render json: { error: @area.errors }, status: :unprocessable_content
         end
@@ -149,7 +149,7 @@ module Api
         )
 
         if area_crag.save
-          render json: @area.detail_to_json, status: :ok
+          render json: area_detail_serializer(@area), status: :ok
         else
           render json: { error: area_crag.errors }, status: :unprocessable_content
         end
@@ -159,7 +159,7 @@ module Api
         area_crag = @area.area_crags.find_by crag_id: crag_params[:crag_id]
 
         if area_crag.delete
-          render json: @area.detail_to_json, status: :ok
+          render json: area_detail_serializer(@area), status: :ok
         else
           render json: { error: area_crag.errors }, status: :unprocessable_content
         end

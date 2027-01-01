@@ -30,6 +30,30 @@ module Api
         photo_serializer(photos.includes(:user, illustrable: :crag, picture_attachment: :blob))
       end
 
+      def crags_serializer(crags)
+        serializer(
+          CragSerializer,
+          crags.includes(:user_crag_declaration, photo: { picture_attachment: :blob }, static_map_attachment: :blob, static_map_banner_attachment: :blob),
+          { params: { current_user: @current_user, include_attachments: { Crag: %i[cover static_map static_map_banner] } } }
+        )
+      end
+
+      def areas_serializer(areas)
+        serializer(AreaSerializer, areas.includes(photo: [ :illustrable, { picture_attachment: :blob } ]), { params: { with_photo: true } })
+      end
+
+      def area_detail_serializer(area)
+        serializer(AreaSerializer, area, { include: [ :user ], params: { with_photo: true, with_details: [ :Area ] } })
+      end
+
+      def guide_book_papers_serializer(guide_book_papers)
+        serializer(
+          GuideBookPaperSerializer,
+          guide_book_papers.includes(cover_attachment: :blob),
+          { params: { include_attachments: { GuideBookPaper: %i[cover] } } }
+        )
+      end
+
       # Number of items asked by the request, for the queries that are not limited by Kaminari
       def limit_param(key, default)
         (params[key].presence || default).to_i.clamp(1, Kaminari.config.max_per_page)

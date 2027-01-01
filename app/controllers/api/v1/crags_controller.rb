@@ -5,19 +5,21 @@ module Api
     class CragsController < ApiController
       before_action :protected_by_super_admin, only: %i[destroy]
       before_action :protected_by_session, only: %i[create update]
+      before_action :login?, only: %i[index geo_search advanced_search random show crags_around]
       before_action :set_crag, only: %i[show versions update guide_books_around areas_around geo_json_around destroy guides photos videos articles route_figures]
 
       def index
-        crags = Crag.includes(static_map_attachment: :blob, static_map_banner_attachment: :blob)
+        crags = Crag.all
         crags = crags.where(id: params[:ids]) if params[:ids].present?
         if params[:latitude].present?
           latitude = params[:latitude].to_f
           longitude = params[:longitude].to_f
-          crags = crags.order(Arel.sql(Crag.sanitize_sql([ "ST_DISTANCE_SPHERE(POINT(crags.longitude, crags.latitude), POINT(?, ?)), crags.id", longitude, latitude ])))
+          crags = crags.order(Arel.sql(Crag.sanitize_sql([ "ST_DISTANCE_SPHERE(POINT(crags.longitude, crags.latitude), POINT(?, ?))", longitude, latitude ])))
         end
-        crags = crags.order(Arel.sql("crags.ascent_users_count DESC, crags.ascents_count DESC, id")) if params[:order].present? && params[:order] == "popularity"
-        crags = crags.page(params[:page]).per(params.fetch(:per_page, 25)) if params[:page].present?
-        render json: crags.map(&:summary_to_json), status: :ok
+        crags = crags.order(Arel.sql("crags.ascent_users_count DESC, crags.ascents_count DESC")) if params[:order].present? && params[:order] == "popularity"
+        # Always sorted by id in the end, so that a crag is never on two pages
+        crags = crags.order(:id).page(params[:page]).per(limit_param(:per_page, 25))
+        render json: crags_serializer(crags), status: :ok
       end
 
       def search
@@ -39,7 +41,7 @@ module Api
           hits,
           {
             params: {
-              include_attachments: { Crag: %i[cover static_map static_map] },
+              include_attachments: { Crag: %i[cover static_map static_map_banner] },
               current_user: @current_user
             },
             meta: {
@@ -61,7 +63,7 @@ module Api
           params[:longitude],
           params[:distance]
         )
-        render json: crags.map(&:summary_to_json), status: :ok
+        render json: crags_serializer(crags), status: :ok
       end
 
       def advanced_search
@@ -159,32 +161,19 @@ module Api
       end
 
       def random
-        crag = Crag.order(Arel.sql("RAND()")).first
-        render json: crag.detail_to_json, status: :ok
+        @crag = Crag.order(Arel.sql("RAND()")).first
+        render json: crag_detail, status: :ok
       end
 
       def guide_books_around
-        guides_already_have = @crag.guide_book_papers.pluck(:id)
-        guide_ids = []
-        crags_around = Crag.geo_search(@crag.latitude, @crag.longitude, 50)
-        crags_around.each do |crag|
-          guide_ids.concat(crag.guide_book_papers.pluck(:id)) if crag.guide_book_papers.any?
-        end
-        other_guides = guide_ids - guides_already_have
-        guide_book_papers = GuideBookPaper.where(id: other_guides)
-        render json: guide_book_papers.map(&:summary_to_json), status: :ok
+        guide_ids = GuideBookPaperCrag.where(crag_id: crag_ids_around).distinct.pluck(:guide_book_paper_id)
+        guide_book_papers = GuideBookPaper.where(id: guide_ids - @crag.guide_book_papers.pluck(:id))
+        render json: guide_book_papers_serializer(guide_book_papers), status: :ok
       end
 
       def areas_around
-        areas_already_have = @crag.areas.pluck(:id)
-        area_ids = []
-        crags_around = Crag.geo_search(@crag.latitude, @crag.longitude, 50)
-        crags_around.each do |crag|
-          area_ids.concat(crag.areas.pluck(:id)) if crag.areas.any?
-        end
-        other_areas = area_ids - areas_already_have
-        areas = Area.where(id: other_areas)
-        render json: areas.map(&:summary_to_json), status: :ok
+        area_ids = AreaCrag.where(crag_id: crag_ids_around).distinct.pluck(:area_id)
+        render json: areas_serializer(Area.where(id: area_ids - @crag.areas.pluck(:id))), status: :ok
       end
 
       def geo_json
@@ -360,17 +349,7 @@ module Api
       end
 
       def show
-        user_level = 0
-        user_level = @crag.user_crag_declaration&.equivalent_level || 1 if login?
-
-        data = @crag.detail_to_json
-        data[:current_user] = {
-          grade_protection: {
-            level: user_level,
-            need_level_up: @crag.grade_protection_level > user_level
-          }
-        }
-        render json: data, status: :ok
+        render json: crag_detail, status: :ok
       end
 
       def guides
@@ -380,7 +359,7 @@ module Api
         guides = papers.map do |paper|
           {
             guide_type: "GuideBookPaper",
-            guide: paper.summary_to_json
+            guide: GuideBookPaperSerializer.new(paper, params: { include_attachments: { GuideBookPaper: %i[cover] } }).flat_hash
           }
         end
 
@@ -423,8 +402,8 @@ module Api
       end
 
       def articles
-        articles = @crag.articles.published
-        render json: articles.map(&:summary_to_json), status: :ok
+        articles = @crag.articles.published.includes(cover_attachment: :blob)
+        render json: serializer(ArticleSerializer, articles, { params: { include_attachments: { Article: %i[cover] } } }), status: :ok
       end
 
       def route_figures
@@ -434,14 +413,14 @@ module Api
       def crags_around
         distance = params.fetch(:distance, 20)
         crags = Crag.geo_search(params[:latitude], params[:longitude], distance)
-        render json: crags.map(&:summary_to_json), status: :ok
+        render json: crags_serializer(crags), status: :ok
       end
 
       def create
         @crag = Crag.new(crag_params)
         @crag.user = @current_user
         if @crag.save
-          render json: @crag.detail_to_json, status: :ok
+          render json: crag_detail, status: :ok
         else
           render json: { error: @crag.errors }, status: :unprocessable_content
         end
@@ -449,7 +428,7 @@ module Api
 
       def update
         if @crag.update(crag_params)
-          render json: @crag.detail_to_json, status: :ok
+          render json: crag_detail, status: :ok
         else
           render json: { error: @crag.errors }, status: :unprocessable_content
         end
@@ -461,6 +440,26 @@ module Api
       end
 
       private
+
+      def crag_detail
+        serializer(
+          CragSerializer,
+          @crag,
+          {
+            include: [ :user ],
+            params: {
+              current_user: @current_user,
+              with_details: [ :Crag ],
+              with_photo: true,
+              include_attachments: { Crag: %i[cover static_map static_map_banner], User: %i[avatar] }
+            }
+          }
+        )
+      end
+
+      def crag_ids_around
+        Crag.geo_search(@crag.latitude, @crag.longitude, 50).pluck(:id)
+      end
 
       def geo_json_features(minimalistic)
         features = []

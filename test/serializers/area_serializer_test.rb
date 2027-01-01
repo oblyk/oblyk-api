@@ -53,4 +53,17 @@ class AreaSerializerTest < ActiveSupport::TestCase
     assert_equal "Area_picture", avatar[:attachment_type]
     assert avatar.key?(:variant_path)
   end
+
+  test "It contains the photo and the details only if specified" do
+    detail_keys = %i[crags_count crag_routes_count area_crags routes_figures]
+
+    assert_empty (detail_keys + [ :photo ]) & AreaSerializer.new(@area).flat_hash.keys
+
+    crags(:rocher_des_aures).update_columns(max_grade_value: 46, max_grade_text: "8a")
+    json = AreaSerializer.new(@area, params: { with_photo: true, with_details: [ :Area ] }).flat_hash
+
+    assert_empty detail_keys - json.keys
+    assert_equal "Area_picture", json[:photo][:attachments][:picture][:attachment_type]
+    assert_equal "8a", json[:routes_figures][:grade][:max_text]
+  end
 end

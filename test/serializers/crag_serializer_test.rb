@@ -113,4 +113,14 @@ class CragSerializerTest < ActiveSupport::TestCase
 
     assert_equal "Crag_picture", photo[:attachments][:picture][:attachment_type]
   end
+
+  test "It contains the details and the user only if specified" do
+    crag = crags(:rocher_des_aures)
+    detail_keys = %i[user comment_count link_count park_count alert_count video_count photo_count versions_count articles_count
+                     all_photos_count all_videos_count guide_books sectors areas history]
+
+    assert_empty detail_keys & CragSerializer.new(crag).flat_hash.keys
+    assert_empty detail_keys & CragSerializer.new(crag, params: { with_details: [ :CragRoute ] }).flat_hash.keys
+    assert_empty detail_keys - CragSerializer.new(crag, include: [ :user ], params: { with_details: [ :Crag ] }).flat_hash.keys
+  end
 end

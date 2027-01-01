@@ -243,35 +243,6 @@ class Crag < ApplicationRecord
     end
   end
 
-  def detail_to_json
-    summary_to_json.merge(
-      {
-        comment_count: comments_count,
-        link_count: links.count,
-        park_count: parks.count,
-        alert_count: alerts.count,
-        video_count: videos_count,
-        photo_count: photos_count,
-        versions_count: versions.count,
-        articles_count: articles_count,
-        all_photos_count: all_photos_count,
-        all_videos_count: all_videos_count,
-        guide_books: {
-          web_count: guide_book_webs.count,
-          pdf_count: guide_book_pdfs.count,
-          paper_count: guide_book_papers.count
-        },
-        creator: user&.summary_to_json,
-        sectors: crag_sectors.map { |sector| { id: sector.id, name: sector.name, app_path: sector.app_path } },
-        areas: areas.map { |area| { id: area.id, name: area.name, slug_name: area.slug_name, app_path: area.app_path } },
-        history: {
-          created_at: created_at,
-          updated_at: updated_at
-        }
-      }
-    )
-  end
-
   def to_geo_json(minimalistic: false)
     Rails.cache.fetch("#{cache_key_with_version}/#{'minimalistic_' if minimalistic}geo_json_crag", expires_in: 28.days) do
       features = {

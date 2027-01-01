@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class AreasControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @area = areas(:foret_de_saou)
         @crag = crags(:rocher_des_aures)
@@ -18,6 +21,8 @@ module Api
         get api_v1_areas_url, headers: @api_headers, as: :json
 
         assert_response :success
+        assert_equal Area.count, response.parsed_body["data"].size
+        assert response.parsed_body["data"].first["attributes"]["photo"].key?("illustrable_name")
       end
 
       test "should search areas" do
@@ -32,6 +37,26 @@ module Api
         get api_v1_area_url(@area), headers: @api_headers, as: :json
 
         assert_response :success
+        attributes = response.parsed_body["data"]["attributes"]
+
+        assert_equal @area.crags.count, attributes["crags_count"]
+        assert_equal [ @crag.name ], attributes["area_crags"].map { |area_crag| area_crag["crag"]["name"] }
+        assert_equal @area.crag_routes_count, attributes["routes_figures"]["routes_count"]
+      end
+
+      test "should show an area that still has a deleted crag" do
+        @crag.update_column(:deleted_at, 1.day.ago)
+        get api_v1_area_url(@area), headers: @api_headers, as: :json
+
+        assert_response :success
+        assert_empty response.parsed_body["data"]["attributes"]["area_crags"]
+      end
+
+      test "crags should run the same number of queries whatever the number of crags" do
+        assert_constant_query_count(-> { get crags_api_v1_area_url(@area), headers: @api_headers, as: :json }) do
+          AreaCrag.create!(area: @area, crag: @crag_orpierre)
+        end
+        assert_equal 2, response.parsed_body["data"].size
       end
 
       test "should get crags" do
@@ -59,6 +84,7 @@ module Api
         get guide_book_papers_api_v1_area_url(@area), headers: @api_headers, as: :json
 
         assert_response :success
+        assert_equal @crag.guide_book_papers.ids.sort, response.parsed_body["data"].map { |guide| guide["id"].to_i }.sort
       end
 
       test "should get geo json" do
@@ -102,6 +128,7 @@ module Api
              as: :json
 
         assert_response :success
+        assert_equal 2, response.parsed_body["data"]["attributes"]["crags_count"]
       end
 
       test "should remove crag from area" do

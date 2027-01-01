@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/query_count_helper"
 
 module Api
   module V1
     class CragsControllerTest < ActionDispatch::IntegrationTest
+      include QueryCountHelper
+
       setup do
         @crag = crags(:rocher_des_aures)
         @user_headers = api_headers(user: :normal_user)
@@ -26,22 +29,57 @@ module Api
         get api_v1_crags_url, headers: @user_headers
 
         assert_response :success
+        attributes = response.parsed_body["data"].first["attributes"]
+
+        assert_equal Crag.count, response.parsed_body["data"].size
+        assert_equal %w[cover static_map static_map_banner], attributes["attachments"].keys.sort
+        assert_equal 1, attributes["current_user"]["grade_protection"]["level"]
+        assert_not attributes.key?("guide_books")
+      end
+
+      test "index should always be paginated" do
+        add_crags(26)
+        crag_ids = Crag.order(:id).ids
+        get_ids = lambda do |**params|
+          get api_v1_crags_url, params: params, headers: @user_headers
+
+          assert_response :success
+          response.parsed_body["data"].map { |crag| crag["attributes"]["id"] }
+        end
+
+        assert_equal crag_ids.first(25), get_ids.call
+        assert_equal crag_ids.drop(25), get_ids.call(page: 2)
+        assert_equal crag_ids[2, 2], get_ids.call(page: 2, per_page: 2)
+        assert_equal crag_ids, get_ids.call(per_page: 1000)
+      end
+
+      test "index should run the same number of queries whatever the number of crags" do
+        assert_constant_query_count(-> { get api_v1_crags_url, headers: @user_headers }) { add_crags(3) }
+      end
+
+      test "guide books and areas around should run the same number of queries whatever the number of crags around" do
+        requests = [ guide_books_around_api_v1_crag_url(@crag), areas_around_api_v1_crag_url(@crag) ]
+        add_crags(1)
+
+        requests.each do |url|
+          assert_constant_query_count(-> { get url, headers: @user_headers }) { add_crags(3) }
+        end
       end
 
       test "should get index with geo location" do
         get api_v1_crags_url, params: { latitude: 44.3, longitude: 5.6 }, headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
-        assert_equal "Orpierre - Quiquillon", json_response.first["name"]
+        assert_equal "Orpierre - Quiquillon", json_response.first["attributes"]["name"]
 
         get api_v1_crags_url, params: { latitude: 44.4, longitude: 5.0 }, headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
-        assert_equal "Rocher des Aures", json_response.first["name"]
+        assert_equal "Rocher des Aures", json_response.first["attributes"]["name"]
       end
 
       test "should search crags" do
@@ -56,26 +94,26 @@ module Api
         get geo_search_api_v1_crags_url, params: { latitude: 44.31, longitude: 5.49, distance: 10 }, headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_equal 1, json_response.size
-        assert_equal "Orpierre - Quiquillon", json_response.first["name"]
+        assert_equal "Orpierre - Quiquillon", json_response.first["attributes"]["name"]
 
         get geo_search_api_v1_crags_url, params: { latitude: 44.31, longitude: 5.49, distance: 100 }, headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_operator json_response.size, :>=, 2
-        assert_equal "Orpierre - Quiquillon", json_response.first["name"]
-        assert_equal "Rocher des Aures", json_response.second["name"]
+        assert_equal "Orpierre - Quiquillon", json_response.first["attributes"]["name"]
+        assert_equal "Rocher des Aures", json_response.second["attributes"]["name"]
       end
 
       test "should return empty list if no crags near geo_search" do
         get geo_search_api_v1_crags_url, params: { latitude: 0.0, longitude: 0.0, distance: 10 }, headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_equal 0, json_response.size
       end
@@ -84,12 +122,22 @@ module Api
         get random_api_v1_crags_url, headers: @user_headers
 
         assert_response :success
+        assert response.parsed_body["data"]["attributes"].key?("guide_books")
       end
 
       test "should show crag" do
-        get api_v1_crag_url(@crag), headers: @user_headers
+        { @user_headers => 1, api_access_token_headers => 0 }.each do |headers, level|
+          get api_v1_crag_url(@crag), headers: headers
 
-        assert_response :success
+          assert_response :success
+          attributes = response.parsed_body["data"]["attributes"]
+
+          assert_equal @crag.crag_sectors.ids.sort, attributes["sectors"].pluck("id").sort
+          assert_equal @crag.guide_book_papers.count, attributes["guide_books"]["paper_count"]
+          assert(%w[all_photos_count all_videos_count link_count articles_count areas photo history].all? { |key| attributes.key?(key) })
+          assert_equal level, attributes["current_user"]["grade_protection"]["level"]
+          assert_equal level.zero?, attributes["current_user"]["grade_protection"]["need_level_up"]
+        end
       end
 
       test "should create crag" do
@@ -256,10 +304,10 @@ module Api
         get guide_books_around_api_v1_crag_url(@crag), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_equal 1, json_response.size
-        assert_equal "Around Guide", json_response.first["name"]
+        assert_equal "Around Guide", json_response.first["attributes"]["name"]
       end
 
       test "should return empty guide books around if none" do
@@ -274,7 +322,7 @@ module Api
         get guide_books_around_api_v1_crag_url(far_crag), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_equal 0, json_response.size
       end
@@ -286,10 +334,10 @@ module Api
         get areas_around_api_v1_crag_url(@crag), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_equal 1, json_response.size
-        assert_equal "New Area Around", json_response.first["name"]
+        assert_equal "New Area Around", json_response.first["attributes"]["name"]
       end
 
       test "should return empty areas around if none" do
@@ -304,7 +352,7 @@ module Api
         get areas_around_api_v1_crag_url(far_crag), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_equal 0, json_response.size
       end
@@ -554,7 +602,7 @@ module Api
         get articles_api_v1_crag_url(@crag), headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_kind_of Array, json_response
         assert_equal 1, json_response.size
@@ -575,10 +623,21 @@ module Api
             headers: @user_headers
 
         assert_response :success
-        json_response = response.parsed_body
+        json_response = response.parsed_body["data"]
 
         assert_kind_of Array, json_response
         assert_operator json_response.size, :>=, 1
+      end
+
+      private
+
+      # Crags next to the crag of the tests, each one with a guide book and an area
+      def add_crags(count)
+        count.times do
+          crag = Crag.create!(name: "Crag", rocks: [ "limestone" ], latitude: @crag.latitude, longitude: @crag.longitude, city: "City")
+          GuideBookPaperCrag.create!(crag: crag, guide_book_paper: GuideBookPaper.create!(name: "Guide"))
+          AreaCrag.create!(crag: crag, area: Area.create!(name: "Area"))
+        end
       end
     end
   end

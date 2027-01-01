@@ -23,7 +23,7 @@ module Api
         user_ids = get_crags_and_track_current_user_id(headers)
 
         assert_response :success
-        assert_equal [ @user.id ], user_ids
+        assert_equal [ @user.id ], user_ids.uniq
       end
 
       test "expired authorization leaves public request anonymous" do
