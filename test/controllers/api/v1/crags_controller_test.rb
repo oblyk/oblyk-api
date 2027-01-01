@@ -45,9 +45,11 @@ module Api
       end
 
       test "should search crags" do
+        @crag.index!
         get search_api_v1_crags_url, params: { query: "Rocher" }, headers: @user_headers
 
         assert_response :success
+        assert_includes response.parsed_body["data"].map { |hit| hit["attributes"]["id"] }, @crag.id
       end
 
       test "should get crags with geo_search" do

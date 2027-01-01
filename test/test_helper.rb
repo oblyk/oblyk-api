@@ -34,6 +34,14 @@ module ActiveSupport
     number_of_processors = ENV.fetch("TEST_NUMBER_OF_PROCESSORS", ENV.fetch("PARALLEL_WORKERS", nil))
     parallelize(workers: number_of_processors)
 
+    # Each worker has its own database, but they all share the same Meilisearch server:
+    # without its own indexes, a worker could remove a record that another one is searching for.
+    parallelize_setup do |worker|
+      MeiliSearch::Rails::ClassMethods.prepend(
+        Module.new { define_method(:ms_index_uid) { |options = nil| "#{super(options)}_#{worker}" } }
+      )
+    end
+
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
   end

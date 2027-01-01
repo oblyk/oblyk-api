@@ -31,9 +31,11 @@ module Api
       end
 
       test "should get search when logged in" do
+        @user.index!
         get search_api_v1_users_url(query: "Jean"), headers: @api_headers, as: :json
 
         assert_response :success
+        assert_includes response.parsed_body["data"].map { |hit| hit["attributes"]["id"] }, @user.id
       end
 
       test "should not get search when not logged in" do

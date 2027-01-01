@@ -132,21 +132,27 @@ module Api
       end
 
       test "should search crag_routes" do
+        @crag_route.index!
         get search_api_v1_crag_routes_url, params: { query: "Route" }, headers: @user_headers
 
         assert_response :success
+        assert_includes response.parsed_body["data"].map { |hit| hit["attributes"]["id"] }, @crag_route.id
       end
 
       test "should search crag_routes in crag_sectors" do
+        @crag_route_tow.index!
         get search_api_v1_crag_routes_url(crag_sector_id: @crag_route_tow.crag_sector.id), params: { query: "Route" }, headers: @user_headers
 
         assert_response :success
+        assert_includes response.parsed_body["data"].map { |hit| hit["attributes"]["id"] }, @crag_route_tow.id
       end
 
       test "should search crag_routes in crag" do
+        @crag_route.index!
         get search_api_v1_crag_crag_routes_url(@crag), params: { query: "Route" }, headers: @user_headers
 
         assert_response :success
+        assert_includes response.parsed_body["data"].map { |hit| hit["attributes"]["id"] }, @crag_route.id
       end
 
       test "should search by grades globally" do
