@@ -94,6 +94,40 @@ module Api
         end
       end
 
+      test "pagination and distance params that are not single values are a bad request" do
+        {
+          "page" => [ "page[size]=500", "page[]=1" ],
+          "per_page" => [ "per_page[x]=1" ],
+          "page_limit" => [ "page_limit[x]=1" ],
+          "distance" => [ "distance[x]=1", "distance[]=1" ],
+          "dist" => [ "dist[x]=1" ]
+        }.each do |param, queries|
+          queries.each do |query|
+            get "#{api_v1_crags_path}?#{query}", headers: @headers
+
+            assert_response :bad_request
+            assert_equal "invalid_parameter", response.parsed_body["code_error"]
+            assert_includes response.parsed_body["error"], "`#{param}`"
+          end
+        end
+      end
+
+      test "pagination and distance params of a json body can be numbers" do
+        post advanced_search_api_v1_crags_url, params: { page: 1, per_page: 10, distance: 12.5 }, headers: @headers, as: :json
+
+        assert_response :success
+
+        post advanced_search_api_v1_crags_url, params: { page: { size: 10 } }, headers: @headers, as: :json
+
+        assert_response :bad_request
+      end
+
+      test "api key is checked before single value params" do
+        get "#{api_v1_crags_path}?page[size]=500"
+
+        assert_response :unauthorized
+      end
+
       test "internal organization can use the whole api" do
         with_internal_organizations(organizations(:oblyk_orga)) do
           get api_v1_gyms_url, headers: @headers

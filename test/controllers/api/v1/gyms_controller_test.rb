@@ -53,8 +53,10 @@ module Api
       end
 
       test "should search gyms" do
-        @gym.index!
-        get search_api_v1_gyms_url(query: "Ma"), headers: @public_headers
+        with_meilisearch do
+          @gym.index!
+          get search_api_v1_gyms_url(query: "Ma"), headers: @public_headers
+        end
 
         assert_response :success
         assert_includes response.parsed_body["data"].map { |hit| hit["attributes"]["id"] }, @gym.id

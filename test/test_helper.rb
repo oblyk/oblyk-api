@@ -17,7 +17,7 @@ ENV["RAILS_ENV"] ||= "test"
 ENV["SEND_EMAIL_WITH"] = "smtp"
 ENV["MY_COMPET_TOKEN"] = "oblyk-test-token"
 ENV["APP_URL"] = "http://localhost:3000"
-ENV["PARALLEL_WORKERS"] = "5"
+ENV["PARALLEL_WORKERS"] ||= ENV.fetch("TEST_NUMBER_OF_PROCESSORS", "5")
 
 require_relative "../config/environment"
 
@@ -27,11 +27,13 @@ ENV["INTERNAL_ORGANIZATION_IDS"] = ""
 require "rails/test_help"
 require "minitest/autorun"
 require "support/auth_helpers"
+require "support/meilisearch_helper"
 require "support/rate_limit_helpers"
 
 module ActiveSupport
   class TestCase
     include AuthHelper
+    include MeilisearchHelper
     include RateLimitHelper
 
     # Run tests in parallel with specified workers

@@ -158,6 +158,7 @@ Main domains: **outdoor** (Crag, CragSector, CragRoute, Area, GuideBook*, Park, 
 - Every change to a model, controller, serializer, service or job should come with tests in the mirrored path under `test/`.
 - Use fixtures (`test/fixtures/*.yml`, all loaded). Add fixtures rather than building large objects inline; keep fixture names explicit.
 - External HTTP services must be stubbed (`minitest-mock`), never called for real.
+- Meilisearch is disabled by default in tests (indexing waits for the server and is slow). Wrap real searches, including their `index!`, in `with_meilisearch { … }` (`test/support/meilisearch_helper.rb`); a search outside of it raises an error.
 - Controller tests: `ActionDispatch::IntegrationTest` inside `module Api; module V1`, using `AuthHelper` from `test/support/auth_helpers.rb`:
 
 ```ruby

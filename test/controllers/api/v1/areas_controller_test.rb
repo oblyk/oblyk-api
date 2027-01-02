@@ -45,8 +45,10 @@ module Api
       end
 
       test "should search areas" do
-        @area.index!
-        get search_api_v1_areas_url(query: "Saoû"), headers: @api_headers, as: :json
+        with_meilisearch do
+          @area.index!
+          get search_api_v1_areas_url(query: "Saoû"), headers: @api_headers, as: :json
+        end
 
         assert_response :success
         assert_includes response.parsed_body["data"].map { |hit| hit["attributes"]["id"] }, @area.id

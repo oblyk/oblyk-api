@@ -3,8 +3,11 @@
 module Api
   module V1
     class ApiController < ApplicationController
+      include SingleValueParams
+
       before_action :set_current_organization
       before_action :restrict_third_party_access
+      before_action :verify_single_value_params
       before_action :set_current_user_id
 
       def user_for_paper_trail

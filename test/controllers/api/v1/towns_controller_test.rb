@@ -16,8 +16,10 @@ module Api
       end
 
       test "should search towns" do
-        @town.index!
-        get search_api_v1_towns_url(query: "Valence"), headers: @headers
+        with_meilisearch do
+          @town.index!
+          get search_api_v1_towns_url(query: "Valence"), headers: @headers
+        end
 
         assert_response :success
         json_response = response.parsed_body

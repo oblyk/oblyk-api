@@ -37,8 +37,10 @@ module Api
       end
 
       test "should search words" do
-        @word.index!
-        get search_api_v1_words_url(query: "doigts"), headers: @api_headers, as: :json
+        with_meilisearch do
+          @word.index!
+          get search_api_v1_words_url(query: "doigts"), headers: @api_headers, as: :json
+        end
 
         assert_response :success
         json_response = response.parsed_body
