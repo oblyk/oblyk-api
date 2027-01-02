@@ -48,6 +48,16 @@ module Api
         end
       end
 
+      test "sector of a deleted crag should not be found" do
+        @crag.destroy
+
+        [ api_v1_crag_sector_url(@crag_sector), photos_api_v1_crag_sector_url(@crag_sector) ].each do |url|
+          get url, headers: @user_headers
+
+          assert_response :not_found
+        end
+      end
+
       test "should get versions" do
         get versions_api_v1_crag_sector_url(@crag_sector), headers: @user_headers
 

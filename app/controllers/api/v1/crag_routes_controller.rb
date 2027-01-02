@@ -162,7 +162,7 @@ module Api
       def random
         login? # Set Current.user
 
-        @crag_route = CragRoute.order(Arel.sql("RAND()")).first
+        @crag_route = CragRoute.joins(:crag).order(Arel.sql("RAND()")).first
         render json: crag_route_detail, status: :ok
       end
 
@@ -244,7 +244,8 @@ module Api
       end
 
       def set_crag_route
-        @crag_route = CragRoute.find params[:id]
+        # A deleted crag keeps its routes, which are then not found
+        @crag_route = CragRoute.joins(:crag).find params[:id]
       end
 
       def crag_route_params

@@ -194,6 +194,24 @@ module Api
         assert response.parsed_body["data"]["attributes"].key?("sections")
       end
 
+      test "route of a deleted crag should not be found" do
+        @crag.destroy
+
+        [ api_v1_crag_route_url(@crag_route), photos_api_v1_crag_route_url(@crag_route) ].each do |url|
+          get url, headers: @user_headers
+
+          assert_response :not_found
+        end
+      end
+
+      test "random should ignore the routes of deleted crags" do
+        @crag.destroy
+        get random_api_v1_crag_routes_url, headers: @user_headers
+
+        assert_response :success
+        assert_equal crag_routes(:petit_ange).id, response.parsed_body["data"]["attributes"]["id"]
+      end
+
       test "should search crag_routes" do
         with_meilisearch do
           @crag_route.index!

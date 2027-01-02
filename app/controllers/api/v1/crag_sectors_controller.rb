@@ -136,7 +136,8 @@ module Api
       end
 
       def set_crag_sector
-        @crag_sector = CragSector.includes(:user).find params[:id]
+        # A deleted crag keeps its sectors, which are then not found
+        @crag_sector = CragSector.joins(:crag).includes(:user).find params[:id]
       end
 
       def set_crag
