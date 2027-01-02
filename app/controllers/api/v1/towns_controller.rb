@@ -41,7 +41,7 @@ module Api
       def geo_search
         latitude = params[:latitude]
         longitude = params[:longitude]
-        dist = params.fetch(:dist, 10)
+        dist = distance_param(:dist, 10)
 
         towns = Town.includes(department: :country).geo_search(latitude, longitude, dist)
         render json: serializer(TownSerializer, towns, { include: [ :"department.country" ] }), status: :ok
@@ -71,7 +71,7 @@ module Api
       def geo_json
         minimalistic = params.fetch(:minimalistic, false) != false
         features = []
-        @town.dist_around = params.fetch(:dist, @town.default_dist)
+        @town.dist_around = distance_param(:dist, @town.default_dist, max: Town::MAX_DIST)
 
         # Crags
         crags = minimalistic ? @town.crags : @town.crags.includes(photo: { picture_attachment: :blob })

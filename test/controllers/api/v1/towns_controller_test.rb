@@ -108,6 +108,20 @@ module Api
         assert_response :success
       end
 
+      test "should limit the radius of searches around a town" do
+        radius = nil
+        search = lambda do |_latitude, _longitude, distance|
+          radius = distance
+          Town.none
+        end
+        Town.stub(:geo_search, search) do
+          get geo_search_api_v1_towns_url, params: { latitude: 44.9, longitude: 4.8, dist: 20_000 }, headers: api_access_token_headers
+        end
+
+        assert_response :success
+        assert_equal 100, radius
+      end
+
       private
 
       def show_town(town, params = {})

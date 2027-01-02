@@ -43,7 +43,7 @@ module Api
         test "should fail if not authenticated" do
           get daily_ascents_api_v1_log_books_outdoors_url, as: :json
 
-          assert_response :forbidden
+          assert_response :unauthorized
         end
       end
     end

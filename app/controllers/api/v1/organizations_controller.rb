@@ -4,6 +4,7 @@ module Api
   module V1
     class OrganizationsController < ApiController
       before_action :protected_by_session
+      rate_limit to: 10, within: 1.hour, by: -> { @current_user.id }, with: :too_many_requests, name: "create-organization", only: :create
       before_action :set_organization, except: %i[create index]
       before_action :protected_by_owner, except: %i[create index]
 
@@ -23,7 +24,7 @@ module Api
       def create
         @organization = Organization.new organization_params
         @organization.organization_users << OrganizationUser.new(user: Current.user)
-        if @organization.save
+        if save_within_user_limit
           render json: @organization.detail_to_json, status: :ok
         else
           render json: { error: @organization.errors }, status: :unprocessable_content
@@ -49,6 +50,19 @@ module Api
       end
 
       private
+
+      # Each organization has its own API key: without a limit, a user could multiply the keys.
+      # The lock prevents simultaneous requests from exceeding the limit.
+      def save_within_user_limit
+        Current.user.with_lock do
+          if Current.user.organizations.count >= Organization::MAX_PER_USER
+            @organization.errors.add(:base, "too_many_organizations")
+            next false
+          end
+
+          @organization.save
+        end
+      end
 
       def set_organization
         @organization = Organization.find params[:id]

@@ -169,3 +169,8 @@ Accept: application/json
 GET {{api_url}}/public/crags/random.json
 HttpApiAccessToken: {{api_access_token}}
 Accept: application/json
+
+### Advanced search with GET (for browsers of third parties)
+GET {{api_url}}/public/crags/advanced_search.json?latitude=44.469592&longitude=5.058089&climbing_type[bouldering]=true
+HttpApiAccessToken: {{api_access_token}}
+Accept: application/json

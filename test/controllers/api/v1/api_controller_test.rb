@@ -55,6 +55,59 @@ module Api
         assert_empty user_ids
       end
 
+      test "missing or unknown api key is unauthorized" do
+        [ {}, { "HttpApiAccessToken" => "" }, { "HttpApiAccessToken" => "unknown" } ].each do |headers|
+          get api_v1_crags_url, headers: headers
+
+          assert_response :unauthorized
+          assert_equal "invalid_api_key", response.parsed_body["code_error"]
+        end
+      end
+
+      test "a database failure is not reported as an invalid api key" do
+        Organization.stub(:from_access_token, ->(_token) { raise ActiveRecord::ConnectionNotEstablished }) do
+          assert_raises(ActiveRecord::ConnectionNotEstablished) { get api_v1_crags_url, headers: @headers }
+        end
+      end
+
+      test "third party can only read public endpoints" do
+        third_party = api_access_token_headers(organization: :public_orga)
+        session = api_headers(user: :super_admin_user, organization: :public_orga)
+        crag = crags(:rocher_des_aures)
+
+        with_internal_organizations(organizations(:oblyk_orga)) do
+          get api_v1_crag_url(crag), headers: third_party
+
+          assert_response :success
+
+          post advanced_search_api_v1_crags_url, headers: third_party, as: :json
+
+          assert_response :success
+
+          get api_v1_gyms_url, headers: third_party
+
+          assert_response :forbidden
+
+          assert_no_difference("Crag.count") { delete api_v1_crag_url(crag), headers: session }
+
+          assert_response :forbidden
+        end
+      end
+
+      test "internal organization can use the whole api" do
+        with_internal_organizations(organizations(:oblyk_orga)) do
+          get api_v1_gyms_url, headers: @headers
+
+          assert_response :success
+        end
+      end
+
+      test "nobody is restricted when internal organizations are not configured" do
+        get api_v1_gyms_url, headers: api_access_token_headers(organization: :public_orga)
+
+        assert_response :success
+      end
+
       private
 
       def get_crags_and_track_current_user_id(headers)

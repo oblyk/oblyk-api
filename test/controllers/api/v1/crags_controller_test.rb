@@ -633,6 +633,34 @@ module Api
         assert_operator json_response.size, :>=, 1
       end
 
+      test "should advanced search crags with a get request" do
+        get advanced_search_api_v1_crags_url(orientation: { north: "false", south: "true" }), headers: api_access_token_headers
+
+        assert_response :success
+        from_get = response.parsed_body
+
+        post advanced_search_api_v1_crags_url, params: { orientation: { north: false, south: true } }, headers: api_access_token_headers, as: :json
+
+        assert_predicate from_get["crag_with_levels"], :present?
+        assert_equal response.parsed_body["crag_with_levels"], from_get["crag_with_levels"]
+      end
+
+      test "should limit the radius of searches around a point" do
+        [ geo_search_api_v1_crags_url, crags_around_api_v1_crags_url ].each do |url|
+          radius = nil
+          search = lambda do |_latitude, _longitude, distance|
+            radius = distance
+            Crag.none
+          end
+          Crag.stub(:geo_search, search) do
+            get url, params: { latitude: 44.4, longitude: 5.0, distance: 20_000 }, headers: api_access_token_headers
+          end
+
+          assert_response :success
+          assert_equal 100, radius
+        end
+      end
+
       private
 
       # Crags next to the crag of the tests, each one with a guide book and an area

@@ -407,6 +407,19 @@ module Api
         assert_response :success
         response.parsed_body["data"]["attributes"]
       end
+
+      test "should always paginate routes for third parties" do
+        request = -> { get api_v1_crag_crag_routes_url(@crag), params: { page: "all" }, headers: api_access_token_headers(organization: :public_orga) }
+
+        request.call
+
+        assert_not response.parsed_body.key?("meta")
+
+        with_internal_organizations(organizations(:oblyk_orga)) { request.call }
+
+        assert_response :success
+        assert_equal 1, response.parsed_body["meta"]["current_page"]
+      end
     end
   end
 end

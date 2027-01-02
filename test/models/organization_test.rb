@@ -98,4 +98,51 @@ class OrganizationTest < ActiveSupport::TestCase
       )
     end
   end
+
+  test "from_access_token only accepts the exact key" do
+    token = @organization.api_access_token
+
+    assert_equal @organization, Organization.from_access_token(token)
+    assert_nil Organization.from_access_token(token.upcase)
+    assert_nil Organization.from_access_token("unknown")
+    assert_nil Organization.from_access_token("")
+    assert_nil Organization.from_access_token(nil)
+  end
+
+  test "a refreshed or deleted key stops working immediately, even in cache" do
+    Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new) do
+      old_token = @organization.api_access_token
+
+      assert_equal @organization, Organization.from_access_token(old_token)
+      assert_no_queries { Organization.from_access_token(old_token) }
+
+      @organization.refresh_api_access_token!
+      new_token = @organization.api_access_token
+
+      assert_nil Organization.from_access_token(old_token)
+      assert_equal @organization, Organization.from_access_token(new_token)
+
+      @organization.destroy
+
+      assert_nil Organization.from_access_token(new_token)
+    end
+  end
+
+  test "third_party? depends on the environment, not on api_usage_type" do
+    other = organizations(:public_orga)
+    other.api_usage_type = "ecosystem"
+
+    assert_not_predicate other, :third_party?
+
+    with_internal_organizations(@organization) do
+      assert_predicate other, :third_party?
+      assert_not_predicate @organization, :third_party?
+    end
+  end
+
+  test "the current organization is not shared between threads" do
+    Current.organization = @organization
+
+    assert_nil Thread.new { Current.organization }.value
+  end
 end

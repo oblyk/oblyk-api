@@ -53,7 +53,7 @@ module Api
       test "should not access without session" do
         get api_v1_tick_lists_url, as: :json
 
-        assert_response :forbidden
+        assert_response :unauthorized
       end
 
       test "should not access without token" do

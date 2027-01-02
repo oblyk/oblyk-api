@@ -16,16 +16,15 @@
 # end
 #
 
+# Any port of localhost, never in production
+local_origins = Rails.env.local? ? [ %r{\Ahttp://localhost(:\d+)?\z} ] : []
+
 Rails.application.config.middleware.insert_before 0, Rack::Cors do
   allow do
-    origins "http://localhost:8081",
-            "http://localhost:8080",
-            "http://localhost:4500",
-            "http://localhost:4501",
-            "http://localhost:3000",
+    origins(*local_origins,
             "https://new.oblyk.org",
             "https://next.oblyk.org",
-            "https://oblyk.org"
+            "https://oblyk.org")
 
     resource "*",
              headers: :any,

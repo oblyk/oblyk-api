@@ -509,7 +509,7 @@ Rails.application.routes.draw do
 
         resources :crags do
           get :search, on: :collection
-          post :advanced_search, on: :collection
+          match :advanced_search, on: :collection, via: %i[get post]
           get :random, on: :collection
           get :guides, on: :member
           get :photos, on: :member

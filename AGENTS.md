@@ -119,7 +119,7 @@ Main domains: **outdoor** (Crag, CragSector, CragRoute, Area, GuideBook*, Park, 
 - Keep the existing style of the file you're in; don't reformat unrelated code.
 
 ### Controllers (`Api::V1`)
-- Inherit `Api::V1::ApiController`. Every request must carry the `HttpApiAccessToken` header (organization key), otherwise `403`.
+- Inherit `Api::V1::ApiController`. Every request must carry the `HttpApiAccessToken` header (organization key), otherwise `401` (`code_error: "invalid_api_key"`). If `INTERNAL_ORGANIZATION_IDS` is set, the other organizations can only read `/api/v1/public`.
 - Authentication filters available in `ApiController`:
   - `protected_by_session` — requires a valid JWT (`Authorization: Bearer …`), sets `@current_user`, `Current.user` and paper_trail whodunnit.
   - `protected_by_super_admin`

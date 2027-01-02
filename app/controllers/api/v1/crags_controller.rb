@@ -61,7 +61,7 @@ module Api
         crags = Crag.geo_search(
           params[:latitude],
           params[:longitude],
-          params[:distance]
+          distance_param(:distance, 0)
         )
         render json: crags_serializer(crags), status: :ok
       end
@@ -91,10 +91,10 @@ module Api
         if orientation.present?
           orientations = []
 
-          orientations << "north OR north_east OR north_west" if orientation[:north]
-          orientations << "south OR south_east OR south_west" if orientation[:south]
-          orientations << "east OR north_east OR south_east" if orientation[:east]
-          orientations << "west OR north_west OR south_west" if orientation[:west]
+          orientations << "north OR north_east OR north_west" if filter_checked?(orientation, :north)
+          orientations << "south OR south_east OR south_west" if filter_checked?(orientation, :south)
+          orientations << "east OR north_east OR south_east" if filter_checked?(orientation, :east)
+          orientations << "west OR north_west OR south_west" if filter_checked?(orientation, :west)
 
           crag_object = crag_object.where(orientations.join(" OR "))
         end
@@ -102,13 +102,13 @@ module Api
         # Climbing type
         if climbing_type.present?
           climbing_types = []
-          climbing_types << "sport_climbing" if climbing_type[:sport_climbing]
-          climbing_types << "bouldering" if climbing_type[:bouldering]
-          climbing_types << "multi_pitch" if climbing_type[:multi_pitch]
-          climbing_types << "trad_climbing" if climbing_type[:trad_climbing]
-          climbing_types << "aid_climbing" if climbing_type[:aid_climbing]
-          climbing_types << "deep_water" if climbing_type[:deep_water]
-          climbing_types << "via_ferrata" if climbing_type[:via_ferrata]
+          climbing_types << "sport_climbing" if filter_checked?(climbing_type, :sport_climbing)
+          climbing_types << "bouldering" if filter_checked?(climbing_type, :bouldering)
+          climbing_types << "multi_pitch" if filter_checked?(climbing_type, :multi_pitch)
+          climbing_types << "trad_climbing" if filter_checked?(climbing_type, :trad_climbing)
+          climbing_types << "aid_climbing" if filter_checked?(climbing_type, :aid_climbing)
+          climbing_types << "deep_water" if filter_checked?(climbing_type, :deep_water)
+          climbing_types << "via_ferrata" if filter_checked?(climbing_type, :via_ferrata)
 
           crag_object = crag_object.where(climbing_types.join(" OR "))
         end
@@ -116,10 +116,10 @@ module Api
         # Season
         if season.present?
           seasons = []
-          seasons << "summer" if season[:summer]
-          seasons << "autumn" if season[:autumn]
-          seasons << "winter" if season[:winter]
-          seasons << "spring" if season[:spring]
+          seasons << "summer" if filter_checked?(season, :summer)
+          seasons << "autumn" if filter_checked?(season, :autumn)
+          seasons << "winter" if filter_checked?(season, :winter)
+          seasons << "spring" if filter_checked?(season, :spring)
 
           crag_object = crag_object.where(seasons.join(" OR "))
         end
@@ -410,7 +410,7 @@ module Api
       end
 
       def crags_around
-        distance = params.fetch(:distance, 20)
+        distance = distance_param(:distance, 20)
         crags = Crag.geo_search(params[:latitude], params[:longitude], distance)
         render json: crags_serializer(crags), status: :ok
       end
@@ -439,6 +439,16 @@ module Api
       end
 
       private
+
+      # advanced_search only reads, but the app sends its filters by POST
+      def public_reading?
+        super || action_name == "advanced_search"
+      end
+
+      # In a GET request, `false` is received as a text
+      def filter_checked?(filter, key)
+        ActiveModel::Type::Boolean.new.cast(filter[key])
+      end
 
       def crag_detail
         serializer(

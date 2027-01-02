@@ -20,6 +20,10 @@ ENV["APP_URL"] = "http://localhost:3000"
 ENV["PARALLEL_WORKERS"] = "5"
 
 require_relative "../config/environment"
+
+# After the environment, which loads config/local_env.yml: the local value must not restrict the organizations of the tests
+ENV["INTERNAL_ORGANIZATION_IDS"] = ""
+
 require "rails/test_help"
 require "minitest/autorun"
 require "support/auth_helpers"

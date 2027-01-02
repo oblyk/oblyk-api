@@ -25,10 +25,10 @@ module Api
         assert_match(/<svg/, response.body)
       end
 
-      test "should return forbidden without api access token" do
+      test "should return unauthorized without api access token" do
         get qr_coder_api_v1_tools_url(message: "https://oblyk.org")
 
-        assert_response :forbidden
+        assert_response :unauthorized
       end
     end
   end

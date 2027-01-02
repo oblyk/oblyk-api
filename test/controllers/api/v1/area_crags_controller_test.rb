@@ -31,7 +31,7 @@ module Api
                params: { area_crag: { area_id: @area.id, crag_id: @crag.id } },
                as: :json
         end
-        assert_response :forbidden
+        assert_response :unauthorized
       end
 
       test "should not create area_crag if invalid" do
@@ -63,7 +63,7 @@ module Api
         assert_no_difference("AreaCrag.count") do
           delete api_v1_area_crag_url(@area_crag), as: :json
         end
-        assert_response :forbidden
+        assert_response :unauthorized
       end
     end
   end

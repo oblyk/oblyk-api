@@ -39,7 +39,7 @@ module Api
              },
              as: :json
 
-        assert_response :forbidden
+        assert_response :unauthorized
       end
 
       test "should return error if params are missing" do

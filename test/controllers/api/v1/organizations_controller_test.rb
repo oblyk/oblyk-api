@@ -130,6 +130,36 @@ module Api
 
         assert_response :unauthorized
       end
+
+      test "should limit the number of organizations per user" do
+        (Organization::MAX_PER_USER - 1).times { |index| create_organization("Organization #{index}") }
+
+        assert_response :success
+        assert_no_difference([ "Organization.count", "OrganizationUser.count" ]) { create_organization("One too many") }
+
+        assert_response :unprocessable_content
+        assert_equal [ "too_many_organizations" ], response.parsed_body["error"]["base"]
+      end
+
+      test "should limit the rate of organization creations" do
+        with_rate_limit_store do
+          10.times { create_organization("") }
+
+          assert_response :unprocessable_content
+
+          create_organization("")
+
+          assert_response :too_many_requests
+        end
+      end
+
+      private
+
+      def create_organization(name)
+        post api_v1_organizations_url,
+             params: { organization: { name: name, email: "new@orga.com", api_usage_type: "personal" } },
+             headers: @headers, as: :json
+      end
     end
   end
 end

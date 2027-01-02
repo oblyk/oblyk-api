@@ -21,4 +21,9 @@ module AuthHelper
       "Content-Type" => "application/json"
     }
   end
+
+  # Without this, INTERNAL_ORGANIZATION_IDS is empty and no organization is restricted
+  def with_internal_organizations(*organizations, &)
+    Organization.stub(:internal_ids, organizations.map(&:id), &)
+  end
 end

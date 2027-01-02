@@ -38,12 +38,12 @@ module Api
         assert_response :bad_gateway
       end
 
-      test "should return forbidden without api access token" do
+      test "should return unauthorized without api access token" do
         RestClient.stub :get, ->(_url, _options) { flunk "RestClient should not be called" } do
           get oblyk_get_id_api_v1_velo_grimpes_url(crag_id: 42)
         end
 
-        assert_response :forbidden
+        assert_response :unauthorized
       end
     end
   end

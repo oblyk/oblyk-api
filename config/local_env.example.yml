@@ -84,3 +84,7 @@ VELO_GRIMPE_AUTHORIZATION: 'velogrimpe-authorization-token'
 # Rack::Attack : max requests per minute and per IP, and trusted IPs (comma separated, CIDR allowed)
 RACK_ATTACK_REQUESTS_PER_MINUTE: '1000'
 RACK_ATTACK_SAFELISTED_IPS: ''
+
+# Ids of the organizations allowed to use the whole API (comma separated): the Oblyk app and our own tools.
+# The other organizations can only read /api/v1/public. Empty: no restriction.
+INTERNAL_ORGANIZATION_IDS: ''

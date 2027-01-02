@@ -4,6 +4,7 @@ module Api
   module V1
     class ApiController < ApplicationController
       before_action :set_current_organization
+      before_action :restrict_third_party_access
       before_action :set_current_user_id
 
       def user_for_paper_trail
@@ -79,13 +80,27 @@ module Api
         (params[key].presence || default).to_i.clamp(1, Kaminari.config.max_per_page)
       end
 
+      # Radius in km of a search around a point, limited so that it never returns the whole table
+      def distance_param(key, default, max: 100)
+        (params[key].presence || default).to_i.clamp(0, max)
+      end
+
       # Set current organization by http api access token
       def set_current_organization
-        Organization.current = Rails.cache.fetch("#{request.headers['HttpApiAccessToken']}/organization_cache", expires_in: 10.minutes) do
-          Organization.find_by! api_access_token: request.headers["HttpApiAccessToken"]
-        end
-      rescue StandardError
+        Current.organization = Organization.from_access_token(request.headers["HttpApiAccessToken"])
+        invalid_api_key unless Current.organization
+      end
+
+      # The key of a third party only gives access to the reading of /public
+      def restrict_third_party_access
+        return unless Current.organization.third_party?
+        return if request.path.start_with?("/api/v1/public/") && public_reading?
+
         forbidden
+      end
+
+      def public_reading?
+        request.get? || request.head?
       end
 
       # Extract login (/authorization) token
@@ -119,6 +134,13 @@ module Api
 
         user_id = JwtToken::Token.decode(header.split.last).dig("data", "id")
         Current.user_id = user_id if user_id.present?
+      end
+
+      def invalid_api_key
+        render json: {
+          error: "Missing or invalid API key (HttpApiAccessToken header)",
+          code_error: "invalid_api_key"
+        }, status: :unauthorized
       end
 
       def forbidden
